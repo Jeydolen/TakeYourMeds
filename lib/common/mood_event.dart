@@ -35,20 +35,5 @@ class MoodEvent extends Event {
   }
 
   @override
-  String toCSV() {
-    String csv = "";
-
-    Map json = toJson();
-
-    for (String header in headers) {
-      if (json[header] != null) {
-        csv += "${json[header]},";
-      } else {
-        csv += ",";
-      }
-    }
-    csv += "\n";
-
-    return csv;
-  }
+  List<String> get csvHeaders => headers;
 }

@@ -81,10 +81,11 @@ class SummaryPageState extends State<SummaryPage> {
   String buildCSV(List<MedEvent> eventList, List<dynamic> moodsList) {
     // Exports medication data
     String data = "";
-    for (String header in MedEvent.header) {
-      data += "${toBeginningOfSentenceCase(header)},";
-    }
-    data += "\n";
+    final List<String> medHeaderRow = [
+      for (final String header in MedEvent.header)
+        toBeginningOfSentenceCase(header)!,
+    ];
+    data += "${medHeaderRow.join(",")}\n";
 
     for (MedEvent event in eventList) {
       data += event.toCSV();
@@ -93,15 +94,14 @@ class SummaryPageState extends State<SummaryPage> {
 
     data += "\n\n";
     // Exports mood data
-    for (String header in MoodEvent.headers) {
-      data += "${toBeginningOfSentenceCase(header)},";
-    }
-    data += "\n";
+    final List<String> moodHeaderRow = [
+      for (final String header in MoodEvent.headers)
+        toBeginningOfSentenceCase(header)!,
+    ];
+    data += "${moodHeaderRow.join(",")}\n";
 
-    List<String> moodCsv =
-        moodsList.map((e) => MoodEvent.fromJson(e).toCSV()).toList();
-    for (String e in moodCsv) {
-      data += e;
+    for (final dynamic moodEntry in moodsList) {
+      data += MoodEvent.fromJson(moodEntry as Map<String, dynamic>).toCSV();
     }
     return data;
   }

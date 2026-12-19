@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:take_your_meds/common/event.dart';
 import 'package:take_your_meds/common/medication.dart';
 
-class MedEvent implements Event {
+class MedEvent extends Event {
   static final List<String> keys = [
     "quantity",
     "time",
@@ -53,29 +53,6 @@ class MedEvent implements Event {
     medicationObj["quantity"] = quantity;
     medicationObj["reason"] = reason;
     return medicationObj;
-  }
-
-  @override
-  String toCSV() {
-    String csv = "";
-
-    Map medToJson = toJson();
-    medToJson.remove("uid");
-    for (int i = 0; i < medToJson.length; i++) {
-      if (medToJson[header[i]] != null) {
-        var value = medToJson[header[i]];
-        if (value is int) {
-          value = value.toString();
-        }
-
-        csv += value + ",";
-      } else {
-        csv += ",";
-      }
-    }
-    csv += "\n";
-
-    return csv;
   }
 
   Map<String, dynamic> toDBMap() {
