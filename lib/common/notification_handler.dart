@@ -28,11 +28,11 @@ class NotificationHandler {
 
   NotificationHandler();
 
-  static cancelAllNotifications() async {
+  static Future<void> cancelAllNotifications() async {
     await flnp.cancelAll();
   }
 
-  static isNotificationScheduled(Notification notification) async {
+  static Future<bool> isNotificationScheduled(Notification notification) async {
     int i = scheduledNotifications.indexWhere((element) {
       if (element.time == notification.time &&
           element.body == notification.body &&

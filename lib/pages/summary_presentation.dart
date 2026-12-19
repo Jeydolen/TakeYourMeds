@@ -8,8 +8,7 @@ import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
 
 class SummaryPresentationPage extends StatefulWidget {
-  const SummaryPresentationPage({Key? key, required this.event})
-      : super(key: key);
+  const SummaryPresentationPage({super.key, required this.event});
   final MedEvent event;
 
   @override
@@ -62,7 +61,7 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
       dropDown = (a.length == 1)
           ? const Text("one_med_length").tr()
           : DropdownButtonFormField<dynamic>(
-              value: event.uid,
+              initialValue: event.uid,
               onChanged: (value) => editEvent(value),
               items: a,
             );

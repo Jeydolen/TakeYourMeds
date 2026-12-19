@@ -4,7 +4,7 @@ import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/widgets/meds_list.dart';
 
 class TookMedPage extends StatefulWidget {
-  const TookMedPage({Key? key}) : super(key: key);
+  const TookMedPage({super.key});
 
   @override
   State<StatefulWidget> createState() => TookMedPageState();

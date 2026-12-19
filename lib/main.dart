@@ -45,29 +45,28 @@ Future onSelectNotification(String? payload) async {
 }
 
 Future<void> main() async {
-  sqfliteFfiInit();
-
-  databaseFactory = databaseFactoryFfi;
-
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize database
-  DatabaseHandler();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
 
-  await flnp.initialize(
-    initializationSettings,
-    onDidReceiveNotificationResponse: (details) {
-      onSelectNotification(details.payload);
-    },
-  );
+  // Initialize database. Awaited so that plugin channels (notably on desktop)
+  // are available when the database is opened, and ready before the first
+  // frame queries it. Failures are logged in DatabaseHandler.open().
+  await DatabaseHandler().open();
+
+  // await flnp.initialize(
+  //   initializationSettings,
+  //   onDidReceiveNotificationResponse: (details) {
+  //     onSelectNotification(details.payload);
+  //   },
+  // );
   await EasyLocalization.ensureInitialized();
   tz.initializeTimeZones();
 
-  //String  timezoneId = 'Europe/Brussels';
-  // final String timezoneId = await FlutterNativeTimezone.getLocalTimezone();
-  final String currentTimeZone = await FlutterTimezone.getLocalTimezone();
+  final currentTimeZone = await FlutterTimezone.getLocalTimezone();
 
-  tz.setLocalLocation(tz.getLocation(currentTimeZone));
+  tz.setLocalLocation(tz.getLocation(currentTimeZone.identifier));
 
   runApp(
     EasyLocalization(

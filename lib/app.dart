@@ -18,12 +18,12 @@ import 'package:take_your_meds/pages/summary.dart';
 import 'package:take_your_meds/widgets/navigation_bar.dart';
 
 class App extends StatefulWidget {
-  const App({Key? key}) : super(key: key);
+  const App({super.key});
 
   @override
   State<App> createState() => _AppState();
 
-  static Future<bool> sheduleReminder(reminder) async {
+  static Future<bool> sheduleReminder(Map<String, dynamic> reminder) async {
     log("scheduling new reminder");
     String? timeString = reminder["time"];
     DateTime time =
@@ -130,7 +130,7 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
 
-    checkIfStartedFromNotification();
+    // checkIfStartedFromNotification();
   }
 
   @override

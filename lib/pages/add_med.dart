@@ -11,7 +11,7 @@ import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
 
 class AddMedPage extends StatefulWidget {
-  const AddMedPage({Key? key}) : super(key: key);
+  const AddMedPage({super.key});
 
   @override
   State<StatefulWidget> createState() => AddMedPageState();
@@ -35,7 +35,7 @@ class AddMedPageState extends State<AddMedPage> {
 
     Map<String, dynamic> medJson = med.toJson();
     if (mounted && color != null && color != Theme.of(context).canvasColor) {
-      medJson["color"] = color!.value;
+      medJson["color"] = color!.toARGB32();
     } else {
       medJson["color"] = -1;
     }
@@ -117,7 +117,7 @@ class AddMedPageState extends State<AddMedPage> {
         formField = DropdownButtonFormField(
           isDense: false,
           decoration: const InputDecoration(contentPadding: EdgeInsets.zero),
-          value: dropdownValue,
+          initialValue: dropdownValue,
           items: Unit.values
               .map((e) => e.string)
               .map(

@@ -9,7 +9,7 @@ import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/widgets/event_list.dart';
 
 class ExpandedSummaryPage extends StatefulWidget {
-  const ExpandedSummaryPage({Key? key}) : super(key: key);
+  const ExpandedSummaryPage({super.key});
 
   @override
   State<StatefulWidget> createState() => ExpandedSummaryPageState();

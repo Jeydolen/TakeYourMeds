@@ -3,7 +3,7 @@ import 'package:take_your_meds/widgets/last_med_taken.dart';
 import 'package:take_your_meds/widgets/clock_button.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();

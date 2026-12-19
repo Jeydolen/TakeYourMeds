@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 class NavigationBar extends StatefulWidget {
-  const NavigationBar({Key? key, required this.onClick}) : super(key: key);
+  const NavigationBar({super.key, required this.onClick});
   final Function onClick;
 
   @override

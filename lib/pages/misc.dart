@@ -5,7 +5,7 @@ import 'package:take_your_meds/widgets/moods.dart';
 import 'package:take_your_meds/widgets/import_export.dart';
 
 class MiscPage extends StatefulWidget {
-  const MiscPage({Key? key}) : super(key: key);
+  const MiscPage({super.key});
 
   static void reloadPage(BuildContext context) {
     context.findAncestorStateOfType<MiscPageState>()!.reloadPage();

@@ -39,7 +39,7 @@ class ReminderListState extends State<ReminderList> {
     }
   }
 
-  void switchSave(newVal, element, {bool? isRecurrent}) {
+  void switchSave(bool newVal, Map<String, dynamic> element, {bool? isRecurrent}) {
     setState(() {
       element["enabled"] = newVal;
     });
@@ -62,7 +62,7 @@ class ReminderListState extends State<ReminderList> {
     replaceReminder(element, element);
   }
 
-  void replaceReminder(newVal, element) async {
+  Future<void> replaceReminder(dynamic newVal, dynamic element) async {
     int i = reminders!.indexOf(element);
     reminders![i] = newVal;
 

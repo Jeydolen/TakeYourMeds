@@ -7,7 +7,7 @@ import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
 class MedsList extends StatefulWidget {
-  const MedsList({Key? key, required this.json}) : super(key: key);
+  const MedsList({super.key, required this.json});
   final List<dynamic> json;
 
   @override
@@ -29,10 +29,8 @@ class MedsListState extends State<MedsList> {
   );
 
   void reorderList(int oldIndex, int newIndex) {
-    if (oldIndex < newIndex) {
-      newIndex -= 1;
-    }
-
+    // onReorderItem already provides the index relative to the list after
+    // removal, no manual adjustment is needed here.
     final dynamic item = json.removeAt(oldIndex);
     json.insert(newIndex, item);
     setState(() {});
@@ -48,7 +46,7 @@ class MedsListState extends State<MedsList> {
     batch.commit();
   }
 
-  void removeMed(element) async {
+  void removeMed(Map<String, dynamic> element) async {
     await DatabaseHandler().update(
       "meds",
       {"active": 0},
@@ -226,7 +224,7 @@ class MedsListState extends State<MedsList> {
           json.isEmpty
               ? emptyList()
               : ReorderableListView(
-                onReorder: reorderList,
+                onReorderItem: reorderList,
                 children: generateElements(
                   json,
                   edit ? removeMedDialog : showMed,

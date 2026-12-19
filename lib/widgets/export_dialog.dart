@@ -22,7 +22,7 @@ class ExportDialog extends StatefulWidget {
 class ExportDialogState extends State<ExportDialog> {
   bool addMoods = true;
 
-  void switchAddMoods(t) {
+  void switchAddMoods(bool? t) {
     setState(() {
       addMoods = t!;
     });

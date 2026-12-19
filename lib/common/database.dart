@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show Directory;
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart'
     show getApplicationDocumentsDirectory;
@@ -13,14 +14,24 @@ class DatabaseHandler {
   static const int version = 1;
   static bool isDBAvailable = false;
   late Database _database;
-  static final List<String> tables = ["meds", "events", "reminders", "moods"];
+  Future<void>? _opening;
 
   factory DatabaseHandler() {
     return _instance;
   }
 
-  DatabaseHandler._internal() {
-    _init();
+  DatabaseHandler._internal();
+
+  /// Open (or await the in-flight) database. Idempotent.
+  ///
+  /// Must be awaited before the first widget queries the database, so this is
+  /// done at startup in main(). On failure the error is logged and the app
+  /// starts anyway (degraded state), instead of crashing during init.
+  Future<void> open() {
+    return _opening ??= _init().catchError((Object error) {
+      debugPrint("Failed to initialize database: $error");
+      isDBAvailable = false;
+    });
   }
 
   Future<void> _init() async {
@@ -28,47 +39,29 @@ class DatabaseHandler {
 
     //Create path for database
     String dbPath = join(appDocumentsDir.path, "take_your_meds.db");
-    _database = await databaseFactory.openDatabase(dbPath);
-    if (await needImport(_database)) {
-      await _onCreate(_database, version);
-      //await importDataFromFiles(db: db);
-    }
-
-    // _database = await openDatabase(
-    //   join(await getDatabasesPath(), 'take_your_meds.db'),
-    //   version: version,
-    //   onCreate: _onCreate,
-    //   onConfigure: (db) async {
-    //     // await _dropAllTables(db);
-
-    //     if (await needImport(db)) {
-    //       await _onCreate(db, version);
-    //       //await importDataFromFiles(db: db);
-    //     }
-    //   },
-    // );
+    _database = await databaseFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: version,
+        onCreate: (db, _) => _onCreate(db),
+        onUpgrade: (db, oldVersion, newVersion) =>
+            _onUpgrade(db, oldVersion),
+      ),
+    );
 
     isDBAvailable = _database.isOpen;
   }
 
-  Future<bool> needImport(Database db) async {
-    List res = await db.query("sqlite_master", columns: ["name"]);
-
-    for (String table in tables) {
-      if (res.indexWhere((el) => el["name"] == table) == -1) {
-        return true;
-      }
-    }
-    return false;
+  /// Migration entry point. Add one step per version bump here, e.g.
+  /// case <= 1: await db.execute("ALTER TABLE meds ADD COLUMN ...");
+  Future<void> _onUpgrade(Database db, int oldVersion) async {
+    // Version 1 is the first managed version; older installs (unversioned
+    // files left by previous releases) are reconciled by re-running the
+    // idempotent table creation.
+    await _onCreate(db);
   }
 
-  Future<void> _dropAllTables(Database db) async {
-    for (String table in tables) {
-      await db.execute("DROP TABLE IF EXISTS $table;");
-    }
-  }
-
-  Future<void> _onCreate(Database db, version) async {
+  Future<void> _onCreate(Database db) async {
     String medTableQuery = '''
         CREATE TABLE IF NOT EXISTS meds(
           id INTEGER PRIMARY KEY AUTOINCREMENT, 
@@ -193,8 +186,8 @@ class DatabaseHandler {
         {
           for (Map<String, dynamic> map in data) {
             Map<String, dynamic> filter = {
-              "mood_integer": map["mood"],
-              "time": map["iso8601_date"],
+              "mood_int": map["mood"],
+              "date": map["iso8601_date"],
             };
 
             db.insert("moods", filter);
@@ -210,7 +203,7 @@ class DatabaseHandler {
               "recurrent": map["recurrent"] ? 1 : 0,
               "time": map["time"],
               "days": map["days"] == null ? null : jsonEncode(map["days"]),
-              "med_uid": "med_uid",
+              "med_uid": map["med_uid"],
             };
 
             db.insert("reminders", filter);
@@ -222,7 +215,7 @@ class DatabaseHandler {
     }
   }
 
-  void importEvents(List<dynamic> meds, {Database? db}) async {
+  Future<void> importEvents(List<dynamic> meds, {Database? db}) async {
     db = db ?? _database;
 
     List<MedEvent> events = Utils.createEvents(meds);
@@ -250,8 +243,6 @@ class DatabaseHandler {
     importData(moods, "moods", db: db);
     importData(reminders, "reminders", db: db);
 
-    // /*  error type 'int' is not a subtype of type 'String'
-    importEvents(meds, db: db);
-    // */
+    await importEvents(meds, db: db);
   }
 }

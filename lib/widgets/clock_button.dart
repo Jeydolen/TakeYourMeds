@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class ClockButton extends StatefulWidget {
-  const ClockButton(this.takeMed, {Key? key}) : super(key: key);
+  const ClockButton(this.takeMed, {super.key});
 
   final Function takeMed;
   @override

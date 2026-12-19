@@ -23,7 +23,7 @@ import 'package:take_your_meds/widgets/export_dialog.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
 class SummaryPage extends StatefulWidget {
-  const SummaryPage({Key? key}) : super(key: key);
+  const SummaryPage({super.key});
 
   @override
   State<StatefulWidget> createState() => SummaryPageState();
@@ -73,7 +73,9 @@ class SummaryPageState extends State<SummaryPage> {
     String fullPath = await buildPath(format);
 
     File(fullPath).writeAsString(data);
-    Share.shareXFiles([XFile(fullPath)], subject: "My summary export");
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(fullPath)], subject: "My summary export"),
+    );
   }
 
   String buildCSV(List<MedEvent> eventList, List<dynamic> moodsList) {
@@ -138,18 +140,16 @@ class SummaryPageState extends State<SummaryPage> {
   void showExportDialog(bool doShare) async {
     int? doExport = await showDialog<int>(
       context: context,
-      builder:
-          (_) => StatefulBuilder(
-            builder:
-                ((__, ___) => ExportDialog(
-                  doShare: doShare,
-                  changeMoodExport: () {
-                    setState(() {
-                      addMoods = !addMoods;
-                    });
-                  },
-                )),
-          ),
+      builder: (_) => StatefulBuilder(
+        builder: (_, _) => ExportDialog(
+          doShare: doShare,
+          changeMoodExport: () {
+            setState(() {
+              addMoods = !addMoods;
+            });
+          },
+        ),
+      ),
     );
 
     if (doExport == null) {

@@ -10,11 +10,11 @@ import 'package:take_your_meds/pages/summary_presentation.dart';
 
 class SummaryCalendar extends StatefulWidget {
   const SummaryCalendar({
-    Key? key,
+    super.key,
     required this.medEvents,
     required this.json,
     required this.removeEvent,
-  }) : super(key: key);
+  });
   final List<MedEvent> medEvents;
   final List<dynamic> json;
   final Function removeEvent;
@@ -180,11 +180,11 @@ class SummaryCalendarState extends State<SummaryCalendar> {
             calendarStyle: CalendarStyle(
               markersMaxCount: 5,
               todayDecoration: BoxDecoration(
-                color: Theme.of(context).primaryColorLight,
+                color: Theme.of(context).colorScheme.primaryContainer,
                 shape: BoxShape.circle,
               ),
               selectedDecoration: BoxDecoration(
-                color: Theme.of(context).primaryColorDark,
+                color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
               markerDecoration: BoxDecoration(

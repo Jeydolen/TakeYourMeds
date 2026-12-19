@@ -64,7 +64,7 @@ class ReminderState extends State<Reminder> {
     });
   }
 
-  void changeMed(medUid) {
+  void changeMed(String medUid) {
     setState(() {
       currMed = medUid;
     });
@@ -100,8 +100,9 @@ class ReminderState extends State<Reminder> {
 
     setState(() {
       dropdown = DropdownButtonFormField<dynamic>(
-        value: currMed,
-        onChanged: changeMed,
+        initialValue: currMed,
+        // Dropdown values are non-null Strings (see dropDownMeds).
+        onChanged: (value) => changeMed(value as String),
         items: dropDownMeds,
       );
     });

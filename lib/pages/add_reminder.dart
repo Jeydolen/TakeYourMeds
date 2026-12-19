@@ -11,7 +11,7 @@ import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
 class AddReminderPage extends StatefulWidget {
-  const AddReminderPage({Key? key}) : super(key: key);
+  const AddReminderPage({super.key});
 
   @override
   State<StatefulWidget> createState() => AddReminderPageState();
@@ -141,7 +141,7 @@ class AddReminderPageState extends State<AddReminderPage> {
 
     setState(() {
       dropdown = DropdownButtonFormField<dynamic>(
-        value: currMed,
+        initialValue: currMed,
         onChanged: changeMed,
         items: dropDownMeds,
       );

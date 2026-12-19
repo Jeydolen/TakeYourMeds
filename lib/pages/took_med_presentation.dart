@@ -7,7 +7,7 @@ import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
 class TookMedPresentationPage extends StatefulWidget {
-  const TookMedPresentationPage({Key? key}) : super(key: key);
+  const TookMedPresentationPage({super.key});
 
   @override
   State<StatefulWidget> createState() => TookMedPresentationPageState();
