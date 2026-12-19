@@ -21,6 +21,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+    
+  flutter_localizations:
+    sdk: flutter
+  # Official replacement of package:flutter/material.dart (deprecated in
+  # Flutter 3.50): the Material Design library now lives in this standalone
+  # package. See docs.ecosystem.material_ui and the app template used by
+  # `flutter create`.
+  material_ui: ^1.13.0
   uuid: ^4.7.0
   intl: ^0.20.3
   path_provider: ^2.1.7

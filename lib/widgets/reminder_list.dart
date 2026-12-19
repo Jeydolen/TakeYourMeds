@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart' hide Notification;
+import 'package:material_ui/material_ui.dart' hide Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:take_your_meds/app.dart';

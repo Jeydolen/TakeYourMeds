@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -72,6 +72,7 @@ Future<void> main() async {
     EasyLocalization(
       path: 'assets/translations',
       supportedLocales: const [Locale('fr'), Locale('en')],
+      fallbackLocale: const Locale('en'),
       child: const Main(),
     ),
   );
@@ -88,9 +89,12 @@ class Main extends StatelessWidget {
       navigatorKey: navKey,
       key: key,
       title: 'Take your meds',
-      locale: context.locale,
+      localizationsDelegates: [
+        ...context.localizationDelegates,
+        GlobalMaterialLocalizations.delegate,
+      ],
       supportedLocales: context.supportedLocales,
-      localizationsDelegates: context.localizationDelegates,
+      locale: context.locale,
       theme: theme,
       darkTheme: darkTheme,
       initialRoute: '/',

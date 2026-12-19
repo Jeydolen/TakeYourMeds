@@ -1,6 +1,6 @@
 import 'dart:developer';
 
-import 'package:flutter/material.dart' hide NavigationBar, Notification;
+import 'package:material_ui/material_ui.dart' hide NavigationBar, Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 

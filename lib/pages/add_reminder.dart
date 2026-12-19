@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
@@ -78,7 +78,8 @@ class AddReminderPageState extends State<AddReminderPage> {
       "recurrent": recurrent ? 1 : 0,
       "time": time.toIso8601String(),
       "days": recurrent && activeDays.isNotEmpty ? jsonEncode(activeDays) : null,
-      if (medUid != null) "med_uid": medUid,
+      // Omitted entirely when [medUid] is null (non-recurrent reminders).
+      "med_uid": ?medUid,
     };
   }
 
