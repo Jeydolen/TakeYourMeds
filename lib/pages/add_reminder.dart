@@ -42,41 +42,44 @@ class AddReminderPageState extends State<AddReminderPage> {
     generateDropDown();
   }
 
-  void saveData() async {
-    Map<String, dynamic> obj = {
-      "enabled": true,
-      "recurrent": recurrent,
-      "time": now.toIso8601String(),
-    };
+  Future<void> saveData() async {
+    final Map<String, dynamic> obj = AddReminderPageState.buildReminderRow(
+      recurrent: recurrent,
+      time: now,
+      selectedDays: days,
+      medUid: currMed != 'none' ? currMed : null,
+    );
 
-    if (recurrent) {
-      obj["days"] = days;
-    }
-
-    if (days.values.every((t) => t == true)) {
-      obj["all_days"] = true;
-    }
-
-    if (currMed != 'none') {
-      obj['med_uid'] = currMed;
-    }
-
-    if (reminders == null) {
-      await fetchReminders();
-    }
-    reminders!.add(obj);
-
-    // SQLite does not support hash so converting to String
-    obj["days"] = jsonEncode(obj["days"]);
-
-    // SQLite does not support BOOLEAN so casting to Int
-    obj["enabled"] = obj["enabled"] ? 1 : 0;
-    obj["recurrent"] = obj["recurrent"] ? 1 : 0;
-    DatabaseHandler().insert("reminders", obj);
+    await DatabaseHandler().insert("reminders", obj);
 
     if (mounted) {
       Navigator.pop(context, obj);
     }
+  }
+
+  /// Builds the row inserted into the `reminders` table from the current
+  /// selection. Kept as a pure static mapping so it can be unit-tested:
+  /// SQLite stores booleans as INTEGER, and the `days` column is TEXT
+  /// holding a JSON list of day keys ("mon", "tue", ...). Non-recurrent
+  /// reminders get NULL there — never the string "null".
+  static Map<String, dynamic> buildReminderRow({
+    required bool recurrent,
+    required DateTime time,
+    required Map<String, bool> selectedDays,
+    String? medUid,
+  }) {
+    final List<String> activeDays = selectedDays.entries
+        .where((entry) => entry.value)
+        .map((entry) => entry.key)
+        .toList();
+
+    return {
+      "enabled": 1,
+      "recurrent": recurrent ? 1 : 0,
+      "time": time.toIso8601String(),
+      "days": recurrent && activeDays.isNotEmpty ? jsonEncode(activeDays) : null,
+      if (medUid != null) "med_uid": medUid,
+    };
   }
 
   Widget dayBtn(Day day) {
@@ -139,6 +142,10 @@ class AddReminderPageState extends State<AddReminderPage> {
       DropdownMenuItem<String>(value: 'none', child: const Text("none").tr()),
     );
 
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       dropdown = DropdownButtonFormField<dynamic>(
         initialValue: currMed,
@@ -149,9 +156,12 @@ class AddReminderPageState extends State<AddReminderPage> {
   }
 
   Future<void> fetchReminders() async {
-    List<dynamic> reminders = await Utils.fetchReminders();
+    List<dynamic> fetched = await Utils.fetchReminders();
+    if (!mounted) {
+      return;
+    }
     setState(() {
-      this.reminders = reminders;
+      reminders = fetched;
     });
   }
 

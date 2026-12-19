@@ -10,9 +10,11 @@ enum Day {
   const Day(this.string, this.weekDay);
 
   static Day? fromString(String s) {
+    // firstWhere throws a StateError (an Error, not an Exception) when no
+    // value matches, so the handler must be generic to actually catch it.
     try {
       return Day.values.firstWhere((day) => day.string == s);
-    } on Exception catch (_) {
+    } catch (_) {
       return null;
     }
   }

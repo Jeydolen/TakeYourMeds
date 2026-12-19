@@ -23,7 +23,7 @@ class AddMedPageState extends State<AddMedPage> {
   final Map<String, dynamic> formData = {};
   Color? color;
 
-  void saveData() async {
+  Future<void> saveData() async {
     formData["unit"] = dropdownValue;
     Medication med = Medication(
       formData["name"],
@@ -49,7 +49,7 @@ class AddMedPageState extends State<AddMedPage> {
     }
 
     medJson["order_int"] = orderInt;
-    DatabaseHandler().insert("meds", medJson);
+    await DatabaseHandler().insert("meds", medJson);
 
     if (mounted) {
       Navigator.pop(context, medJson);

@@ -20,10 +20,15 @@ class LastMedTakenState extends State<LastMedTaken> {
     initValues();
   }
 
-  void initValues() async {
-    Widget lastTakenWidget = await getLastTaken() ?? const SizedBox();
-    Widget lastFavoriteWidget =
+  Future<void> initValues() async {
+    final Widget lastTakenWidget = await getLastTaken() ?? const SizedBox();
+    final Widget lastFavoriteWidget =
         await getLastTaken(isFavorite: true) ?? const SizedBox();
+
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       lastTaken = lastTakenWidget;
       lastFavoriteTaken = lastFavoriteWidget;

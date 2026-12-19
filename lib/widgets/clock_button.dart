@@ -16,8 +16,12 @@ class _ClockButtonState extends State<ClockButton> {
   DateTime _now = DateTime.now();
   late Timer _timer;
 
-  void takeMed() async {
+  Future<void> takeMed() async {
     await Navigator.pushNamed(context, '/took_med');
+
+    if (!mounted) {
+      return;
+    }
 
     // TODO: Only rebuild when med is taken
     widget.takeMed();
@@ -41,8 +45,10 @@ class _ClockButtonState extends State<ClockButton> {
 
   @override
   void dispose() {
-    super.dispose();
+    // Cancel before super.dispose(): touching state after the base class
+    // has been disposed throws.
     _timer.cancel();
+    super.dispose();
   }
 
   @override

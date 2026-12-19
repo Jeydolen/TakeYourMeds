@@ -19,11 +19,15 @@ class TookMedPageState extends State<TookMedPage> {
     getMeds();
   }
 
-  void getMeds() async {
-    List meds = await Utils.fetchMeds();
+  Future<void> getMeds() async {
+    final fetched = await Utils.fetchMeds();
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
-      this.meds = meds;
+      meds = fetched;
     });
   }
 
