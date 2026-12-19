@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/utils.dart' hide isSameDay;
 import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/legacy_material_scope.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/pages/summary_presentation.dart';
 
@@ -157,49 +158,53 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       children: [
         Container(
           color: Theme.of(context).canvasColor,
-          child: TableCalendar(
-            startingDayOfWeek: StartingDayOfWeek.monday,
-            availableCalendarFormats: {
-              CalendarFormat.month: "month".tr(),
-              CalendarFormat.twoWeeks: "two_weeks".tr(),
-              CalendarFormat.week: "week".tr(),
-            },
-            firstDay: DateTime.utc(2010, 12, 1),
-            lastDay: DateTime.utc(2030, 12, 1),
-            focusedDay: _focusedDay,
-            currentDay: DateTime.now(),
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            onDaySelected: _onDaySelected,
-            calendarFormat: _calendarFormat,
-            rangeSelectionMode: _rangeSelectionMode,
-            onFormatChanged: (format) {
-              setState(() {
-                _calendarFormat = format;
-              });
-            },
-            calendarStyle: CalendarStyle(
-              markersMaxCount: 5,
-              todayDecoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                shape: BoxShape.circle,
+          // table_calendar still renders on legacy flutter/material; its
+          // InkWell header buttons require a legacy-typed Material ancestor.
+          child: LegacyMaterialScope(
+            child: TableCalendar(
+              startingDayOfWeek: StartingDayOfWeek.monday,
+              availableCalendarFormats: {
+                CalendarFormat.month: "month".tr(),
+                CalendarFormat.twoWeeks: "two_weeks".tr(),
+                CalendarFormat.week: "week".tr(),
+              },
+              firstDay: DateTime.utc(2010, 12, 1),
+              lastDay: DateTime.utc(2030, 12, 1),
+              focusedDay: _focusedDay,
+              currentDay: DateTime.now(),
+              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+              onDaySelected: _onDaySelected,
+              calendarFormat: _calendarFormat,
+              rangeSelectionMode: _rangeSelectionMode,
+              onFormatChanged: (format) {
+                setState(() {
+                  _calendarFormat = format;
+                });
+              },
+              calendarStyle: CalendarStyle(
+                markersMaxCount: 5,
+                todayDecoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                selectedDecoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                markerDecoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  shape: BoxShape.circle,
+                ),
+                todayTextStyle: const TextStyle(),
+                outsideTextStyle: const TextStyle(),
+                weekendTextStyle: const TextStyle(),
               ),
-              selectedDecoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
+              daysOfWeekStyle: const DaysOfWeekStyle(
+                weekdayStyle: TextStyle(),
+                weekendStyle: TextStyle(),
               ),
-              markerDecoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurface,
-                shape: BoxShape.circle,
-              ),
-              todayTextStyle: const TextStyle(),
-              outsideTextStyle: const TextStyle(),
-              weekendTextStyle: const TextStyle(),
+              eventLoader: (day) => _getEventsForDay(day),
             ),
-            daysOfWeekStyle: const DaysOfWeekStyle(
-              weekdayStyle: TextStyle(),
-              weekendStyle: TextStyle(),
-            ),
-            eventLoader: (day) => _getEventsForDay(day),
           ),
         ),
         SizedBox(

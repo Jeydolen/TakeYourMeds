@@ -9,6 +9,7 @@ import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/legacy_material_scope.dart';
 
 class AddMedPage extends StatefulWidget {
   const AddMedPage({super.key});
@@ -62,14 +63,18 @@ class AddMedPageState extends State<AddMedPage> {
       builder: (BuildContext context) {
         return AlertDialog(
           content: SingleChildScrollView(
-            child: ColorPicker(
-              enableAlpha: false,
-              pickerColor: color ?? Theme.of(context).canvasColor,
-              onColorChanged: (Color color) {
-                setState(() {
-                  this.color = color;
-                });
-              },
+            // flutter_colorpicker still renders on legacy flutter/material;
+            // its swatch InkWell requires a legacy-typed Material ancestor.
+            child: LegacyMaterialScope(
+              child: ColorPicker(
+                enableAlpha: false,
+                pickerColor: color ?? Theme.of(context).canvasColor,
+                onColorChanged: (Color color) {
+                  setState(() {
+                    this.color = color;
+                  });
+                },
+              ),
             ),
           ),
           actions: [
