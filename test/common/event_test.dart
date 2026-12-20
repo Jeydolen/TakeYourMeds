@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
+import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/event.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
@@ -37,7 +38,7 @@ void main() {
   });
 
   group('MedEvent.toCSV', () {
-    final med = Medication('Aspirine', 2, 'mg', '/', 'uid-1');
+    final med = Medication('Aspirine', 2, Unit.mg, '/', 'uid-1');
 
     test('row contains exactly one field per header column', () {
       final row = MedEvent(med, 2, time, 'pain').toCSV().split('\n')[0];
@@ -66,7 +67,7 @@ void main() {
     });
 
     test('fields containing commas are escaped per RFC 4180', () {
-      final commaMed = Medication('Vitamine C, forte', 1, 'mg', '/', 'uid-2');
+      final commaMed = Medication('Vitamine C, forte', 1, Unit.mg, '/', 'uid-2');
       final row = MedEvent(commaMed, 3, time, null).toCSV().split('\n')[0];
 
       expect(row.startsWith('"Vitamine C, forte",'), isTrue);

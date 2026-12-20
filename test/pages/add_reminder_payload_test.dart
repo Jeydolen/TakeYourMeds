@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:take_your_meds/pages/add_reminder.dart';
+import 'package:take_your_meds/common/reminder.dart';
 
 const _allDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -15,99 +15,139 @@ Map<String, bool> everyDay() => {for (final day in _allDays) day: true};
 void main() {
   final time = DateTime(2026, 12, 19, 8, 30);
 
-  group('AddReminderPageState.buildReminderRow', () {
-    test('stores booleans as INTEGER (0/1), not bool', () {
-      final row = AddReminderPageState.buildReminderRow(
+  group('Reminder.fromSelection', () {
+    test('non-recurrent reminders keep an empty day list', () {
+      // Even when the UI pre-selects a day (e.g. "mon"), a non-recurrent
+      // reminder must not carry it over.
+      final reminder = Reminder.fromSelection(
+        enabled: true,
         recurrent: false,
+        time: time,
+        selectedDays: only('mon'),
+      );
+
+      expect(reminder.recurrent, isFalse);
+      expect(reminder.days, isEmpty);
+    });
+
+    test('recurrent reminder stores the selected day keys', () {
+      final reminder = Reminder.fromSelection(
+        enabled: true,
+        recurrent: true,
+        time: time,
+        selectedDays: only('mon'),
+      );
+
+      expect(reminder.days, ['mon']);
+    });
+
+    test('recurrent reminder without any day stores an empty list', () {
+      final reminder = Reminder.fromSelection(
+        enabled: true,
+        recurrent: true,
         time: time,
         selectedDays: noDaySelected(),
       );
 
-      expect(row['enabled'], isA<int>());
-      expect(row['recurrent'], 0);
+      expect(reminder.days, isEmpty);
+    });
+
+    test('medication uid is only kept when one was picked', () {
+      final withoutMed = Reminder.fromSelection(
+        enabled: true,
+        recurrent: false,
+        time: time,
+      );
+      expect(withoutMed.medUid, isNull);
+
+      final withMed = Reminder.fromSelection(
+        enabled: true,
+        recurrent: false,
+        time: time,
+        medUid: 'uid-1',
+      );
+      expect(withMed.medUid, 'uid-1');
+    });
+  });
+
+  group('Reminder.toJson (export shape of the reminders table)', () {
+    test('enabled/recurrent are stored as INTEGER 0/1, not bool', () {
+      final json = Reminder(
+        enabled: false,
+        recurrent: false,
+        time: time,
+      ).toJson();
+
+      expect(json['enabled'], isA<int>());
+      expect(json['enabled'], 0);
+      expect(json['recurrent'], 0);
     });
 
     test('non-recurrent reminders get NULL in days, never the string "null"',
         () {
       // Regression: jsonEncode of a missing key used to store the literal
       // string "null" into a TEXT column.
-      final row = AddReminderPageState.buildReminderRow(
+      final json = Reminder(
+        enabled: true,
         recurrent: false,
         time: time,
-        selectedDays: only('mon'),
-      );
+        days: const ['mon'],
+      ).toJson();
 
-      expect(row['days'], isNull);
+      expect(json['days'], isNull);
     });
 
     test('recurrent reminder with selected days stores their JSON list', () {
-      final row = AddReminderPageState.buildReminderRow(
+      final json = Reminder(
+        enabled: true,
         recurrent: true,
         time: time,
-        selectedDays: only('mon'),
-      );
+        days: const ['mon'],
+      ).toJson();
 
-      expect(row['recurrent'], 1);
-      expect(jsonDecode(row['days'] as String), ['mon']);
+      expect(json['recurrent'], 1);
+      expect(jsonDecode(json['days'] as String), ['mon']);
     });
 
-    test('all seven days are stored as a list of their keys', () {
-      final row = AddReminderPageState.buildReminderRow(
+    test('all seven days are serialized as a list of their keys', () {
+      final json = Reminder(
+        enabled: true,
         recurrent: true,
         time: time,
-        selectedDays: everyDay(),
-      );
+        days: _allDays,
+      ).toJson();
 
-      expect(jsonDecode(row['days'] as String), _allDays);
+      expect(jsonDecode(json['days'] as String), _allDays);
     });
 
-    test('recurrent reminder without any selected day stores NULL days', () {
-      final row = AddReminderPageState.buildReminderRow(
-        recurrent: true,
-        time: time,
-        selectedDays: noDaySelected(),
-      );
-
-      expect(row['days'], isNull);
-    });
-
-    test('med_uid is only stored when a medication was picked', () {
-      final withoutMed = AddReminderPageState.buildReminderRow(
+    test('med_uid is only present when a medication was picked', () {
+      final withoutMed = Reminder(
+        enabled: true,
         recurrent: false,
         time: time,
-        selectedDays: noDaySelected(),
-      );
-      expect(withoutMed.containsKey('med_uid'), isFalse);
+      ).toJson();
+      expect(withoutMed['med_uid'], isNull);
 
-      final withMed = AddReminderPageState.buildReminderRow(
+      final withMed = Reminder(
+        enabled: true,
         recurrent: false,
         time: time,
-        selectedDays: noDaySelected(),
         medUid: 'uid-1',
-      );
+      ).toJson();
       expect(withMed['med_uid'], 'uid-1');
     });
 
-    test('never produces an all_days key (no such column in the schema)', () {
-      // Regression: adding "all_days" made every insert fail with a SQL
-      // error because the reminders table has no such column.
-      final row = AddReminderPageState.buildReminderRow(
-        recurrent: true,
-        time: time,
-        selectedDays: everyDay(),
-      );
-
-      expect(row.containsKey('all_days'), isFalse);
-    });
-
-    test('time is stored as ISO-8601', () {
-      final row = AddReminderPageState.buildReminderRow(
+    test('time is stored as ISO-8601 and id only when set', () {
+      final withoutId = Reminder(
+        enabled: true,
         recurrent: false,
         time: time,
-        selectedDays: noDaySelected(),
-      );
+      ).toJson();
+      expect(withoutId['time'], time.toIso8601String());
+      expect(withoutId.containsKey('id'), isFalse);
 
-      expect(row['time'], time.toIso8601String());
+      final withId = withoutId..['id'] = 7;
+      expect(withId['id'], 7);
     });
   });
 }

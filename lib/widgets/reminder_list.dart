@@ -1,14 +1,12 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart' hide Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:take_your_meds/app.dart';
 
-import 'package:take_your_meds/common/utils.dart';
-import 'package:take_your_meds/common/file_handler.dart';
+import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
-import 'package:take_your_meds/widgets/reminder.dart';
+import 'package:take_your_meds/widgets/reminder.dart' as reminder_page;
 import 'package:take_your_meds/widgets/cancel_button.dart';
 
 class ReminderList extends StatefulWidget {
@@ -19,8 +17,7 @@ class ReminderList extends StatefulWidget {
 }
 
 class ReminderListState extends State<ReminderList> {
-  List<dynamic>? reminders;
-  List<dynamic>? futureAlarms;
+  List<Reminder>? reminders;
 
   @override
   void initState() {
@@ -30,23 +27,34 @@ class ReminderListState extends State<ReminderList> {
   }
 
   Future<void> fetchReminders() async {
-    List<dynamic> reminders = await Utils.fetchReminders();
+    List<Reminder> fetched = await ReminderRepository.getAll();
 
     if (mounted) {
       setState(() {
-        this.reminders = reminders;
+        reminders = fetched;
       });
     }
   }
 
-  void switchSave(bool newVal, Map<String, dynamic> element, {bool? isRecurrent}) {
-    setState(() {
-      element["enabled"] = newVal;
-    });
+  /// Persists a toggle (or edit) coming from the reminder row, then re-schedules
+  /// the notification. One-shot alarms that just expired are pushed to
+  /// tomorrow's same time, like the previous implementation.
+  Future<void> replaceReminder(Reminder newVal) async {
+    int i = reminders!.indexOf(newVal);
+    reminders![i] = newVal;
 
-    if (isRecurrent == false) {
+    await ReminderRepository.update(newVal);
+
+    // Reschedule reminder
+    App.sheduleReminder(newVal);
+  }
+
+  void switchSave(bool newVal, Reminder element) {
+    setState(() {});
+
+    if (!element.recurrent) {
       DateTime now = DateTime.now();
-      DateTime time = DateTime.parse(element["time"]);
+      DateTime time = element.time;
       DateTime updatedT = DateTime(
         now.year,
         now.month,
@@ -56,36 +64,25 @@ class ReminderListState extends State<ReminderList> {
         time.second,
       );
 
-      element["time"] = updatedT.toIso8601String();
+      replaceReminder(element.copyWith(enabled: newVal, time: updatedT));
+    } else {
+      replaceReminder(element.copyWith(enabled: newVal));
     }
-
-    replaceReminder(element, element);
   }
 
-  Future<void> replaceReminder(dynamic newVal, dynamic element) async {
-    int i = reminders!.indexOf(element);
-    reminders![i] = newVal;
-
-    // Reschedule reminder
-
-    App.sheduleReminder(newVal);
-
-    await FileHandler.writeContent("reminders", jsonEncode(reminders!));
-  }
-
-  void showReminder(dynamic element) async {
+  Future<void> showReminder(Reminder element) async {
     var result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => Reminder(element)),
+      MaterialPageRoute(builder: (_) => reminder_page.Reminder(element)),
     );
 
     if (result == true) {
       deleteReminder(element);
     }
 
-    if (result is Map) {
+    if (result is Reminder) {
       // Update reminder
-      replaceReminder(result, element);
+      await replaceReminder(result);
 
       // Tell ui to rebuild
       if (mounted) {
@@ -94,7 +91,7 @@ class ReminderListState extends State<ReminderList> {
     }
   }
 
-  void deleteReminder(dynamic element) async {
+  Future<void> deleteReminder(Reminder element) async {
     bool? remove = await showDialog(
       context: context,
       builder:
@@ -120,17 +117,17 @@ class ReminderListState extends State<ReminderList> {
     }
 
     if (remove) {
-      reminders!.removeAt(reminders!.indexOf(element));
+      reminders!.remove(element);
 
       if (mounted) {
         setState(() {});
       }
 
-      await FileHandler.writeContent("reminders", jsonEncode(reminders!));
+      await ReminderRepository.delete(element.id!);
     }
   }
 
-  List<Widget> generateElements(List<dynamic> json) {
+  List<Widget> generateElements(List<Reminder> json) {
     List<Widget> elements = [];
     elements.add(
       Center(
@@ -138,11 +135,11 @@ class ReminderListState extends State<ReminderList> {
       ),
     );
 
-    for (var el in json) {
-      bool isSwitched = el['enabled'];
-      bool recurrent = el["recurrent"] ??= false;
+    for (Reminder el in json) {
+      bool isSwitched = el.enabled;
+      bool recurrent = el.recurrent;
 
-      DateTime reminderTime = DateTime.parse(el['time']);
+      DateTime reminderTime = el.time;
       bool isExpired = DateTime.now().isAfter(reminderTime);
 
       // If alarm is past now then disable
@@ -152,10 +149,7 @@ class ReminderListState extends State<ReminderList> {
 
       List<Widget> dayBtns = [];
       if (recurrent) {
-        for (MapEntry<String, dynamic> entry in el["days"].entries) {
-          String day = entry.key;
-          bool enabled = entry.value;
-
+        for (String day in el.days) {
           ButtonStyle style = ButtonStyle(
             padding: const WidgetStatePropertyAll(EdgeInsets.zero),
             minimumSize: const WidgetStatePropertyAll(Size.zero),
@@ -165,18 +159,11 @@ class ReminderListState extends State<ReminderList> {
             ),
           );
 
-          Widget t =
-              enabled
-                  ? ElevatedButton(
-                    onPressed: () {},
-                    style: style,
-                    child: Text(day.tr()[0]),
-                  )
-                  : TextButton(
-                    onPressed: () {},
-                    style: style,
-                    child: Text(day.tr()[0]),
-                  );
+          Widget t = ElevatedButton(
+            onPressed: () {},
+            style: style,
+            child: Text(day.tr()[0]),
+          );
           dayBtns.add(t);
         }
       }
@@ -207,7 +194,7 @@ class ReminderListState extends State<ReminderList> {
                 row,
                 Switch(
                   value: isSwitched,
-                  onChanged: (t) => switchSave(t, el, isRecurrent: recurrent),
+                  onChanged: (t) => switchSave(t, el),
                 ),
               ],
             ),

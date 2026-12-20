@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
+import 'package:take_your_meds/common/mood_event.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class MoodsWidget extends StatefulWidget {
   const MoodsWidget({super.key});
@@ -13,16 +14,8 @@ class MoodsWidget extends StatefulWidget {
 }
 
 class MoodsWidgetState extends State<MoodsWidget> {
-  void saveMood(Mood mood) async {
-    DateTime now = DateTime.now();
-
-    dynamic obj = {
-      "date": now.toIso8601String(),
-      "mood_int": mood.value,
-      "mood": mood.string,
-    };
-
-    await DatabaseHandler().insert("moods", obj);
+  Future<void> saveMood(Mood mood) async {
+    await MoodRepository.insert(MoodEvent(mood, DateTime.now()));
   }
 
   Widget moodButton(Mood mood, Color foregroundColor) {

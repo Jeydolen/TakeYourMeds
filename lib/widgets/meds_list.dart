@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:take_your_meds/common/database.dart';
 
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
 class MedsList extends StatefulWidget {
-  const MedsList({super.key, required this.json});
-  final List<dynamic> json;
+  const MedsList({super.key, required this.medications});
+  final List<Medication> medications;
 
   @override
   State<StatefulWidget> createState() => MedsListState();
@@ -16,7 +16,7 @@ class MedsList extends StatefulWidget {
 
 class MedsListState extends State<MedsList> {
   bool edit = false;
-  late List<dynamic> json;
+  late List<Medication> json;
 
   Widget emptyList() => Center(
     child: Row(
@@ -31,28 +31,14 @@ class MedsListState extends State<MedsList> {
   void reorderList(int oldIndex, int newIndex) {
     // onReorderItem already provides the index relative to the list after
     // removal, no manual adjustment is needed here.
-    final dynamic item = json.removeAt(oldIndex);
+    final Medication item = json.removeAt(oldIndex);
     json.insert(newIndex, item);
     setState(() {});
-    Batch batch = DatabaseHandler().batch();
-    for (int i = 0; i < json.length; i++) {
-      batch.update(
-        "meds",
-        {"order_int": i},
-        where: "uid = ?",
-        whereArgs: [json[i]["uid"]],
-      );
-    }
-    batch.commit();
+    MedRepository.reorder(json);
   }
 
-  void removeMed(Map<String, dynamic> element) async {
-    await DatabaseHandler().update(
-      "meds",
-      {"active": 0},
-      where: "uid = ?",
-      whereArgs: [element["uid"]],
-    );
+  Future<void> removeMed(Medication element) async {
+    await MedRepository.deactivate(element.uid);
 
     if (mounted) {
       setState(() {
@@ -64,12 +50,15 @@ class MedsListState extends State<MedsList> {
     }
   }
 
-  void showMed(Map<String, dynamic> json) {
-    Navigator.pushNamed(context, "/med_presentation", arguments: json);
+  void showMed(Medication med) {
+    Navigator.pushNamed(context, "/med_presentation", arguments: med);
   }
 
-  void addMed() async {
-    dynamic result = await Navigator.pushNamed(context, "/add_med");
+  Future<void> addMed() async {
+    Medication? result = await Navigator.pushNamed<Medication>(
+      context,
+      "/add_med",
+    );
     if (result == null) {
       return;
     }
@@ -89,9 +78,9 @@ class MedsListState extends State<MedsList> {
     });
   }
 
-  void removeMedDialog(dynamic element) async {
+  Future<void> removeMedDialog(Medication element) async {
     AlertDialog dialog = AlertDialog(
-      title: const Text("del_med_title").tr(args: [element["name"]]),
+      title: const Text("del_med_title").tr(args: [element.name]),
       content: const Text("del_med").tr(),
       actions: const <Widget>[CancelButton(), DeleteButton()],
     );
@@ -106,10 +95,10 @@ class MedsListState extends State<MedsList> {
     }
   }
 
-  Future<bool?> addFavoriteDialog(dynamic element) async {
+  Future<bool?> addFavoriteDialog(Medication element) async {
     AlertDialog dialog = AlertDialog(
       title: const Text("del_favorite_title").tr(),
-      content: const Text("del_favorite").tr(args: [element["name"]]),
+      content: const Text("del_favorite").tr(args: [element.name]),
       actions: const <Widget>[CancelButton(), DeleteButton()],
     );
 
@@ -121,9 +110,9 @@ class MedsListState extends State<MedsList> {
     return doAdd;
   }
 
-  void updateFavorite(Map<String, dynamic> element) async {
+  Future<void> updateFavorite(Medication element) async {
     bool? doUpdate = true;
-    bool favorite = element["favorite"] == 0 ? false : true;
+    bool favorite = element.favorite;
 
     if (favorite == true) {
       // Show confirmation
@@ -131,33 +120,23 @@ class MedsListState extends State<MedsList> {
     }
 
     if (doUpdate == true) {
-      Map<String, dynamic> updatedEl = {
-        ...element,
-        "favorite": !favorite ? 1 : 0,
-      };
-
-      DatabaseHandler().update(
-        "meds",
-        updatedEl,
-        where: "uid = ?",
-        whereArgs: [element["uid"]],
-      );
+      MedRepository.toggleFavorite(element.uid, !favorite);
 
       if (mounted) {
         setState(() {
-          json[json.indexOf(element)] = updatedEl;
+          json[json.indexOf(element)] = element.copyWith(favorite: !favorite);
         });
       }
     }
   }
 
-  List<Widget> generateElements(List<dynamic> json, Function onClick) {
+  List<Widget> generateElements(List<Medication> json, Function onClick) {
     return json.asMap().entries.map((entry) {
       final int index = entry.key;
-      final dynamic element = entry.value;
+      final Medication element = entry.value;
 
-      Color backgroundColor = element["color"] is int && element["color"] != -1
-          ? Color(element["color"])
+      Color backgroundColor = element.color != null
+          ? Color(element.color!)
           : Theme.of(context).canvasColor;
 
       Color foregroundColor = backgroundColor.computeLuminance() > .5
@@ -183,13 +162,13 @@ class MedsListState extends State<MedsList> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(element["name"]),
-                Text(element["dose"].toString()),
-                Text(element["unit"]).tr(),
+                Text(element.name),
+                Text(element.dose.toString()),
+                Text(element.unit.string).tr(),
                 TextButton(
                   style: btnStyle,
                   onPressed: () => updateFavorite(element),
-                  child: element["favorite"] == 1
+                  child: element.favorite
                       ? const Icon(Icons.star)
                       : const Icon(Icons.star_outline),
                 ),
@@ -213,7 +192,7 @@ class MedsListState extends State<MedsList> {
   void initState() {
     super.initState();
 
-    json = List.from(widget.json);
+    json = List.from(widget.medications);
   }
 
   @override

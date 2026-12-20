@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class LastMedTaken extends StatefulWidget {
   const LastMedTaken({super.key});
@@ -21,52 +21,41 @@ class LastMedTakenState extends State<LastMedTaken> {
   }
 
   Future<void> initValues() async {
-    final Widget lastTakenWidget = await getLastTaken() ?? const SizedBox();
-    final Widget lastFavoriteWidget =
-        await getLastTaken(isFavorite: true) ?? const SizedBox();
+    final Widget? lastTakenWidget = await getLastTaken();
+    final Widget? lastFavoriteWidget = await getLastTaken(isFavorite: true);
 
     if (!mounted) {
       return;
     }
 
     setState(() {
-      lastTaken = lastTakenWidget;
-      lastFavoriteTaken = lastFavoriteWidget;
+      lastTaken = lastTakenWidget ?? const SizedBox();
+      lastFavoriteTaken = lastFavoriteWidget ?? const SizedBox();
     });
   }
 
   Future<Widget?> getLastTaken({bool isFavorite = false}) async {
-    if (!DatabaseHandler.isDBAvailable) {
+    if (!isDatabaseAvailable) {
       return null;
     }
 
-    String query = "SELECT * FROM events INNER JOIN meds on uid = med_uid ";
-    if (isFavorite) {
-      query += "WHERE favorite = 1 ";
-    }
-    query += "ORDER BY date desc LIMIT 1";
-
-    List result = await DatabaseHandler().rawQuery(query);
-
-    if (mounted && result.isNotEmpty) {
-      Map<String, dynamic> jsonTaken = result[0];
-      String type = isFavorite ? "last_favorite_taken" : "last_taken";
-      String quantity = jsonTaken["quantity"].toString();
-      DateTime date = DateTime.parse(jsonTaken["date"]);
-
-      return SizedBox(
-        width: MediaQuery.of(context).size.width * .8,
-        child: Text(
-          type,
-          style: const TextStyle(fontSize: 18),
-        ).tr(args: [
-          "$quantity x ${tr(jsonTaken["unit"])} ${jsonTaken["name"]}",
-          DateFormat.Hm().add_EEEE().format(date)
-        ]),
-      );
+    final event = await EventRepository.latest(isFavorite: isFavorite);
+    if (event == null || !mounted) {
+      return null;
     }
 
-    return null;
+    String type = isFavorite ? "last_favorite_taken" : "last_taken";
+
+    return SizedBox(
+      width: MediaQuery.of(context).size.width * .8,
+      child: Text(
+        type,
+        style: const TextStyle(fontSize: 18),
+      ).tr(args: [
+        "${event.quantity} x ${tr(event.medication.unit.string)} ${event.medication.name}",
+        DateFormat.Hm().add_EEEE().format(event.datetime),
+      ]),
+    );
   }
 
   @override

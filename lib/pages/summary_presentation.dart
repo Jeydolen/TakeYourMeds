@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/utils.dart';
-import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class SummaryPresentationPage extends StatefulWidget {
   const SummaryPresentationPage({super.key, required this.event});
@@ -21,46 +21,26 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
   List<Medication>? meds;
   Widget dropDown = const CircularProgressIndicator();
 
-  Future<List<Medication>> getAll() async {
-    List meds = await DatabaseHandler().selectAll("meds");
-
-    return meds
-        .map(
-          (element) => Medication(
-            element["name"],
-            element["dose"] is String
-                ? int.parse(element["dose"])
-                : element["dose"],
-            element["unit"],
-            element["notes"],
-            element["uid"],
-          ),
-        )
-        .toList();
-  }
-
   void editEvent(String? uid) async {
     if (uid != null && uid != event.uid) {
       setState(() {
         Medication med = meds!.firstWhere((element) => element.uid == uid);
-        event = MedEvent.fromJson(
-          med.toJson(),
-          event.quantity,
-          event.datetime,
-          event.reason,
-        );
+        event = event.copyWithMedication(med);
       });
     }
   }
 
-  void generateDropDown() async {
-    meds ??= await getAll();
+  Future<void> generateDropDown() async {
+    meds ??= await MedRepository.getAll();
 
-    List<DropdownMenuItem> a = generateDropdownItems(meds ?? []);
+    List<DropdownMenuItem<String>> a = generateDropdownItems(meds ?? []);
+    if (!mounted) {
+      return;
+    }
     setState(() {
       dropDown = (a.length == 1)
           ? const Text("one_med_length").tr()
-          : DropdownButtonFormField<dynamic>(
+          : DropdownButtonFormField<String>(
               initialValue: event.uid,
               onChanged: (value) => editEvent(value),
               items: a,
@@ -110,7 +90,7 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
                 args: [
                   event.quantity.toString(),
                   eventMed.dose.toString(),
-                  eventMed.unit,
+                  eventMed.unit.string,
                 ],
               ),
               const SizedBox(height: 20),

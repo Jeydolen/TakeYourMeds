@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/utils.dart' hide isSameDay;
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/legacy_material_scope.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
@@ -13,12 +12,13 @@ class SummaryCalendar extends StatefulWidget {
   const SummaryCalendar({
     super.key,
     required this.medEvents,
-    required this.json,
     required this.removeEvent,
   });
   final List<MedEvent> medEvents;
-  final List<dynamic> json;
-  final Function removeEvent;
+
+  /// Called after a successful edit (`previousEvent != null`) or delete
+  /// (`previousEvent == null`). Persisting the change is up to the page.
+  final void Function(MedEvent event, MedEvent? previousEvent) removeEvent;
 
   @override
   State<StatefulWidget> createState() => SummaryCalendarState();
@@ -28,7 +28,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   DateTime? _selectedDay;
   DateTime _focusedDay = DateTime.now();
   CalendarFormat _calendarFormat = CalendarFormat.month;
-  late Future<List> moods;
 
   late List<MedEvent> medEvents;
   late final ValueNotifier<List<MedEvent>> _selectedEvents;
@@ -143,7 +142,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     medEvents = widget.medEvents;
     _selectedDay = _focusedDay;
     _selectedEvents = ValueNotifier(_getEventsForDay(_selectedDay!));
-    moods = Utils.fetchMoods();
   }
 
   @override

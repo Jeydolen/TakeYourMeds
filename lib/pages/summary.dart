@@ -8,14 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:take_your_meds/common/database.dart';
 
-import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/mediastore.dart';
 import 'package:take_your_meds/common/mood_event.dart';
 import 'package:take_your_meds/common/file_handler.dart';
 import 'package:take_your_meds/common/enums/supported_formats.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/pages/graphs.dart';
 
@@ -31,7 +30,6 @@ class SummaryPage extends StatefulWidget {
 
 class SummaryPageState extends State<SummaryPage> {
   late Future<List<MedEvent>> summary;
-  late List<dynamic> json;
   bool addMoods = true;
 
   void showGraph() {
@@ -78,7 +76,7 @@ class SummaryPageState extends State<SummaryPage> {
     );
   }
 
-  String buildCSV(List<MedEvent> eventList, List<dynamic> moodsList) {
+  String buildCSV(List<MedEvent> eventList, List<MoodEvent> moods) {
     // Exports medication data
     String data = "";
     final List<String> medHeaderRow = [
@@ -100,25 +98,26 @@ class SummaryPageState extends State<SummaryPage> {
     ];
     data += "${moodHeaderRow.join(",")}\n";
 
-    for (final dynamic moodEntry in moodsList) {
-      data += MoodEvent.fromJson(moodEntry as Map<String, dynamic>).toCSV();
+    for (MoodEvent mood in moods) {
+      data += mood.toCSV();
     }
     return data;
   }
 
   void convertTo(SupportedFormats format, bool doShare) async {
     List<MedEvent> eventList = await summary;
-    List<dynamic> moodsList = [];
+    List<MoodEvent> moodList = [];
     if (addMoods) {
-      //moodsList = await Utils.fetchMoods();
-      moodsList = await DatabaseHandler().selectAll("moods");
+      moodList = await MoodRepository.getAll();
     }
 
     switch (format) {
       case SupportedFormats.json:
         {
           // Mood data
-          Map<String, dynamic> json = {"moods": moodsList.toList()};
+          Map<String, dynamic> json = {
+            "moods": moodList.map((mood) => mood.toJson()).toList(),
+          };
 
           // Medication data
           json["meds"] = (eventList.map((e) => e.toJson()).toList());
@@ -130,7 +129,7 @@ class SummaryPageState extends State<SummaryPage> {
 
       case SupportedFormats.csv:
         {
-          String data = buildCSV(eventList, moodsList);
+          String data = buildCSV(eventList, moodList);
           doShare ? shareData(data, "csv") : saveData(data, "csv");
           break;
         }
@@ -159,42 +158,25 @@ class SummaryPageState extends State<SummaryPage> {
     convertTo(SupportedFormats.values[doExport], doShare);
   }
 
-  void removeEvent(MedEvent diffEvent, MedEvent? previousEvent) async {
-    var db = DatabaseHandler();
-
-    // Update current event
+  Future<void> removeEvent(
+    MedEvent diffEvent,
+    MedEvent? previousEvent,
+  ) async {
+    // Edit: rewrite the event row identified by its primary key (falls back
+    // to date + medication for legacy rows that were never re-inserted).
     if (previousEvent != null) {
-      await db.update(
-        "events",
-        diffEvent.toDBMap(),
-        where: "date = ? AND med_uid = ?",
-        whereArgs: [diffEvent.datetime.toIso8601String(), diffEvent.uid],
-      );
+      await EventRepository.update(diffEvent);
     } else {
       // Pure delete
-      await db.delete("events", "date = ? AND med_uid = ?", [
-        diffEvent.datetime.toIso8601String(),
-        diffEvent.uid,
-      ]);
+      await EventRepository.delete(diffEvent);
     }
-  }
-
-  Future<List<MedEvent>> createEvents() async {
-    var json = await DatabaseHandler().rawQuery(
-      "SELECT * FROM events e INNER JOIN meds m on m.uid = e.med_uid",
-    );
-    setState(() {
-      this.json = json;
-    });
-
-    return Utils.createEvents(json);
   }
 
   @override
   void initState() {
     super.initState();
 
-    summary = createEvents();
+    summary = EventRepository.getAllWithMedication();
   }
 
   @override
@@ -206,13 +188,12 @@ class SummaryPageState extends State<SummaryPage> {
         if (snapshot.hasData) {
           widget = SummaryCalendar(
             medEvents: snapshot.data ?? [],
-            json: json,
             removeEvent: removeEvent,
           );
         } else if (snapshot.hasError) {
           widget = Text('${snapshot.error}');
         } else {
-          widget = const CircularProgressIndicator();
+          return const Center(child: CircularProgressIndicator());
         }
 
         return Scaffold(

@@ -4,20 +4,22 @@ import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/reminder.dart' as reminder_model;
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
 class Reminder extends StatefulWidget {
   const Reminder(this.reminder, {super.key});
 
-  final Map<String, dynamic> reminder;
+  final reminder_model.Reminder reminder;
 
   @override
   State<StatefulWidget> createState() => ReminderState();
 }
 
 class ReminderState extends State<Reminder> {
-  Widget view = const CircularProgressIndicator();
+  late reminder_model.Reminder reminder;
   late DateTime reminderTime;
   late bool recurrent;
   DateTime? time;
@@ -39,28 +41,48 @@ class ReminderState extends State<Reminder> {
   void initState() {
     super.initState();
 
-    Map reminder = widget.reminder;
-    reminderTime = DateTime.parse(reminder["time"]);
-    recurrent = reminder["recurrent"];
+    reminder = widget.reminder;
+    reminderTime = reminder.time;
+    recurrent = reminder.recurrent;
 
-    if (reminder["med_uid"] != null) {
-      currMed = widget.reminder["med_uid"];
+    if (reminder.medUid != null) {
+      currMed = reminder.medUid!;
+    }
+
+    // Hydrate the editable day set from the stored list.
+    for (String key in days.keys) {
+      days[key] = reminder.days.contains(key);
     }
 
     generateDropDown();
   }
 
-  void saveData() {
+  /// Rebuilds the edited reminder as a brand-new [Reminder] (the model is
+  /// immutable), keeping its primary key so the repository can target the
+  /// right row. "none" medication maps back to `null`.
+  reminder_model.Reminder buildUpdated() {
     DateTime reminderTime = time ??= this.reminderTime;
-    widget.reminder["time"] = reminderTime.toIso8601String();
+
+    return reminder_model.Reminder(
+      id: reminder.id,
+      enabled: reminder.enabled,
+      recurrent: recurrent,
+      time: reminderTime,
+      days: recurrent
+          ? days.entries.where((entry) => entry.value).map((e) => e.key).toList()
+          : const <String>[],
+      medUid: currMed != "none" ? currMed : null,
+    );
+  }
+
+  void saveData() {
+    ReminderRepository.update(buildUpdated());
   }
 
   void switchDay(String dayKey) {
-    Map<String, dynamic> reminder = widget.reminder;
-
     setState(() {
-      reminder["recurrent"] = true;
-      reminder["days"][dayKey] = !reminder["days"][dayKey];
+      recurrent = true;
+      days[dayKey] = !days[dayKey]!;
     });
   }
 
@@ -68,30 +90,21 @@ class ReminderState extends State<Reminder> {
     setState(() {
       currMed = medUid;
     });
-    widget.reminder["med_uid"] = currMed;
   }
 
-  void generateDropDown() async {
-    List<dynamic> meds = await Utils.fetchMeds();
+  Future<void> generateDropDown() async {
+    List<Medication> medications = await MedRepository.getAll();
 
-    List<Medication> medications = [];
-    for (var element in meds) {
-      medications.add(
-        Medication(
-          element["name"],
-          element["dose"],
-          element["unit"],
-          element["notes"],
-          element["uid"],
-        ),
-      );
+    if (!mounted) {
+      return;
     }
 
     setState(() {
       medList = medications;
     });
 
-    List<DropdownMenuItem> dropDownMeds = generateDropdownItems(medications);
+    List<DropdownMenuItem<String>> dropDownMeds =
+        generateDropdownItems(medications);
 
     // Adding default value
     dropDownMeds.add(
@@ -99,22 +112,18 @@ class ReminderState extends State<Reminder> {
     );
 
     setState(() {
-      dropdown = DropdownButtonFormField<dynamic>(
+      dropdown = DropdownButtonFormField<String>(
         initialValue: currMed,
-        // Dropdown values are non-null Strings (see dropDownMeds).
-        onChanged: (value) => changeMed(value as String),
+        onChanged: (value) => changeMed(value!),
         items: dropDownMeds,
       );
     });
   }
 
   Widget showReminder() {
-    Map<String, dynamic> reminder = widget.reminder;
-
-    List<Widget> days = [];
+    List<Widget> dayButtons = [];
     if (recurrent) {
-      Map<String, dynamic> daysMap = reminder["days"] ??= this.days;
-      for (MapEntry<String, dynamic> entry in daysMap.entries) {
+      for (MapEntry<String, bool> entry in days.entries) {
         String day = entry.key;
         bool enabled = entry.value;
 
@@ -124,19 +133,18 @@ class ReminderState extends State<Reminder> {
           ),
         );
 
-        Widget t =
-            enabled
-                ? ElevatedButton(
-                  onPressed: () => switchDay(day),
-                  style: style,
-                  child: Text(day.tr()),
-                )
-                : TextButton(
-                  onPressed: () => switchDay(day),
-                  style: style,
-                  child: Text(day.tr()),
-                );
-        days.add(t);
+        Widget t = enabled
+            ? ElevatedButton(
+                onPressed: () => switchDay(day),
+                style: style,
+                child: Text(day.tr()),
+              )
+            : TextButton(
+                onPressed: () => switchDay(day),
+                style: style,
+                child: Text(day.tr()),
+              );
+        dayButtons.add(t);
       }
     }
 
@@ -206,12 +214,11 @@ class ReminderState extends State<Reminder> {
               onChanged: (value) {
                 setState(() {
                   recurrent = !recurrent;
-                  reminder["recurrent"] = recurrent;
                 });
               },
             ),
             const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.center, children: days),
+            Wrap(alignment: WrapAlignment.center, children: dayButtons),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -220,7 +227,7 @@ class ReminderState extends State<Reminder> {
                 ElevatedButton(
                   onPressed: () {
                     saveData();
-                    Navigator.pop(context, reminder);
+                    Navigator.pop(context, buildUpdated());
                   },
                   child: const Text("save").tr(),
                 ),
@@ -234,7 +241,7 @@ class ReminderState extends State<Reminder> {
 
   @override
   Widget build(BuildContext context) {
-    String medName = widget.reminder["med_uid"] ??= "none";
+    String medName = reminder.medUid ?? "none";
     if (medList != null && medName != "none") {
       medName = medList!.firstWhere((element) => element.uid == medName).name;
     }

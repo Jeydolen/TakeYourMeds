@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/mood_event.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/event_list.dart';
 
 class ExpandedSummaryPage extends StatefulWidget {
@@ -23,7 +24,7 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
   Function? removeEvt;
   Function? getEvtForDay;
   late DateTime day;
-  List<dynamic>? moods;
+  List<MoodEvent>? moods;
 
   void gotoDate(DateTime date) {
     // Recreate page with other day
@@ -63,7 +64,11 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
   }
 
   Future<void> getMoods() async {
-    var res = await Utils.fetchMoods();
+    var res = await MoodRepository.getAll();
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
       moods = res;
@@ -126,14 +131,14 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
       }
 
       List<Widget> moodWidgets = [];
-      for (Map<String, dynamic> el in moods!) {
-        DateTime moodDate = DateTime.parse(el["date"]);
+      for (MoodEvent el in moods!) {
+        DateTime moodDate = el.datetime;
         Duration timeDiff = moodDate.difference(day);
         // Getting only moods for current day
         if (timeDiff.isNegative || timeDiff > const Duration(days: 1)) {
           continue;
         }
-        Mood mood = Mood.fromValue(el["mood_int"]);
+        Mood mood = el.mood;
         var widget = Container(
           margin: const EdgeInsets.symmetric(
             vertical: 4,

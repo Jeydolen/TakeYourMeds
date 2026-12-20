@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/file_handler.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/mediastore.dart';
+import 'package:take_your_meds/common/mood_event.dart';
+import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class ImportExportWidget extends StatefulWidget {
   const ImportExportWidget({super.key});
@@ -52,23 +55,22 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
     }
   }
 
-  void export() async {
-    /*
-    List<dynamic> meds = await Utils.fetchMeds();
-    List<dynamic> moods = await Utils.fetchMoods();
-    List<dynamic> reminders = await Utils.fetchReminders();
-    */
+  Future<void> export() async {
+    // Domain objects are serialized through their toJson(), which keeps the
+    // exported shape close to the previous raw-row dump (see Medication and
+    // MedEvent/MoodEvent models). NOTE: events now carry the nested
+    // medication fields under "uid" rather than the old flat column names.
+    final List<Medication> meds = await MedRepository.getAll();
+    final List<MoodEvent> moods = await MoodRepository.getAll();
+    final List<Reminder> reminders = await ReminderRepository.getAll();
 
-    List<dynamic> meds = await DatabaseHandler().selectAll("meds");
-    List<dynamic> events = await DatabaseHandler().selectAll("events");
-    List<dynamic> moods = await DatabaseHandler().selectAll("moods");
-    List<dynamic> reminders = await DatabaseHandler().selectAll("reminders");
-
-    Map<String, dynamic> allData = {
-      "meds": meds,
-      "events": events,
-      "moods": moods,
-      "reminders": reminders,
+    final Map<String, dynamic> allData = {
+      "meds": meds.map((med) => med.toJson()).toList(),
+      "events": (await EventRepository.getAllWithMedication())
+          .map((event) => event.toJson())
+          .toList(),
+      "moods": moods.map((mood) => mood.toJson()).toList(),
+      "reminders": reminders.map((reminder) => reminder.toJson()).toList(),
     };
 
     // Duplicate of summary.saveData()

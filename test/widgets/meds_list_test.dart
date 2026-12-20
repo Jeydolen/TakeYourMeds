@@ -8,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:take_your_meds/widgets/meds_list.dart';
 
+import 'package:take_your_meds/common/enums/unit.dart';
+import 'package:take_your_meds/common/medication.dart';
+
 /// In-memory translations for the test environment: rootBundle assets are not
 /// available in widget tests, and these fixtures mirror the keys used by
 /// [MedsList] and its confirmation dialogs (from assets/translations/en.json).
@@ -31,23 +34,22 @@ class _FixtureAssetLoader extends AssetLoader {
   }
 }
 
-const List<Map<String, dynamic>> _meds = <Map<String, dynamic>>[
-  <String, dynamic>{
-    'uid': 'uid-1',
-    'name': 'Med A',
-    'dose': 500,
-    'unit': 'mg',
-    'favorite': 0,
-    'color': -1,
-  },
-  <String, dynamic>{
-    'uid': 'uid-2',
-    'name': 'Med B',
-    'dose': 250,
-    'unit': 'mg',
-    'favorite': 1,
-    'color': -1,
-  },
+final List<Medication> _meds = <Medication>[
+  Medication(
+    'Med A',
+    500,
+    Unit.mg,
+    '/',
+    'uid-1',
+  ),
+  Medication(
+    'Med B',
+    250,
+    Unit.mg,
+    '/',
+    'uid-2',
+    favorite: true,
+  ),
 ];
 
 Future<void> _pumpMedsList(WidgetTester tester) async {
@@ -68,7 +70,7 @@ Future<void> _pumpMedsList(WidgetTester tester) async {
           // Simulate a desktop platform: this is where ReorderableListView
           // adds its own default drag handle on top of each row.
           theme: ThemeData(platform: TargetPlatform.linux),
-          home: const MedsList(json: _meds),
+          home: MedsList(medications: _meds),
         ),
       ),
     ),

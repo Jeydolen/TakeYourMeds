@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
 class TookMedPresentationPage extends StatefulWidget {
@@ -14,14 +16,13 @@ class TookMedPresentationPage extends StatefulWidget {
 }
 
 class TookMedPresentationPageState extends State<TookMedPresentationPage> {
-  late Map json;
+  late Medication med;
   DateTime now = DateTime.now();
-  String today = DateFormat.Hm().add_EEEE().format(DateTime.now());
   TextEditingController quantityField = TextEditingController(text: "1");
   TextEditingController reasonField = TextEditingController(text: "/");
   bool _validate = false;
 
-  void saveData() async {
+  Future<void> saveData() async {
     if (quantityField.text.isEmpty) {
       setState(() {
         _validate = true;
@@ -29,14 +30,14 @@ class TookMedPresentationPageState extends State<TookMedPresentationPage> {
       return;
     }
 
-    Map<String, dynamic> event = {
-      "date": now.toIso8601String(),
-      "quantity": quantityField.text,
-      "reason": reasonField.text
-    };
+    final MedEvent event = MedEvent(
+      med,
+      int.parse(quantityField.text),
+      now,
+      reasonField.text,
+    );
 
-    event["med_uid"] = json["uid"];
-    DatabaseHandler().insert("events", event);
+    await EventRepository.insert(event);
 
     if (mounted) {
       Navigator.pop(context);
@@ -45,25 +46,23 @@ class TookMedPresentationPageState extends State<TookMedPresentationPage> {
 
   @override
   Widget build(BuildContext context) {
-    json = ModalRoute.of(context)!.settings.arguments as Map;
+    med = ModalRoute.of(context)!.settings.arguments as Medication;
     return Scaffold(
-        appBar: AppBar(title: const Text("took_med").tr(args: [json["name"]])),
+        appBar: AppBar(title: const Text("took_med").tr(args: [med.name])),
         body: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: ListView(
             children: [
               const SizedBox(height: 20),
-              const Text("med_name").tr(args: [json["name"]]),
+              const Text("med_name").tr(args: [med.name]),
               const SizedBox(height: 20),
               const Text("med_dosage").tr(args: [
-                json["dose"].toString(),
-                tr(json["unit"]),
+                med.dose.toString(),
+                tr(med.unit.string),
               ]),
               const SizedBox(height: 20),
               const Text("med_notes").tr(args: [
-                (json["notes"] == null || json["notes"].isEmpty)
-                    ? "/"
-                    : json["notes"]
+                (med.notes.isEmpty) ? "/" : med.notes,
               ]),
               const SizedBox(height: 20),
               Row(

@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class Alarm extends StatefulWidget {
   const Alarm({super.key, this.payload});
@@ -17,8 +19,7 @@ class AlarmState extends State<Alarm> {
   final TextEditingController reasonField =
       TextEditingController(text: "Reminder");
   final TextEditingController quantityField = TextEditingController(text: "1");
-  Map<String, dynamic>? med;
-  List<dynamic>? meds;
+  Medication? med;
   bool _validateNumber = false;
 
   void leavePage() {
@@ -51,19 +52,13 @@ class AlarmState extends State<Alarm> {
       return;
     }
 
-    Map<String, dynamic> event = {
-      "date": DateTime.now().toIso8601String(),
-      "quantity": quantity,
-      "reason": reasonField.text
-    };
-
     if (med == null) {
       // No medication loaded yet: nothing to record.
       return;
     }
 
-    event["med_uid"] = med!["uid"];
-    await DatabaseHandler().insert("events", event);
+    final MedEvent event = MedEvent(med!, quantity, DateTime.now(), reasonField.text);
+    await EventRepository.insert(event);
 
     if (mounted) {
       // Known bug: When Navigator.pop() is called main page is not updated
@@ -73,8 +68,9 @@ class AlarmState extends State<Alarm> {
   }
 
   Future<void> getMedFromUid(String uid) async {
+    Medication? fetched;
     try {
-      meds = await DatabaseHandler().selectAll("meds");
+      fetched = await MedRepository.byUid(uid);
     } catch (_) {
       return;
     }
@@ -84,12 +80,7 @@ class AlarmState extends State<Alarm> {
     }
 
     setState(() {
-      med = meds!
-          .firstWhere(
-            (element) => element["uid"] == uid,
-            orElse: () => null,
-          )
-          as Map<String, dynamic>?;
+      med = fetched;
     });
   }
 
@@ -110,18 +101,18 @@ class AlarmState extends State<Alarm> {
     ];
 
     if (med != null) {
-      title = med!["name"];
+      title = med!.name;
       rows = [
         const SizedBox(height: 20),
-        const Text("med_name").tr(args: [med!["name"]]),
+        const Text("med_name").tr(args: [med!.name]),
         const SizedBox(height: 20),
         const Text("med_dosage").tr(args: [
-          med!["dose"],
-          tr(med!["unit"]),
+          "${med!.dose}",
+          tr(med!.unit.string),
         ]),
         const SizedBox(height: 20),
         const Text("med_notes").tr(args: [
-          (med!["notes"] == null || med!["notes"].isEmpty) ? "/" : med!["notes"]
+          (med!.notes.isEmpty) ? "/" : med!.notes
         ]),
         const SizedBox(height: 20),
         SizedBox(

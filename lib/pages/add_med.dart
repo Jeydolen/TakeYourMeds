@@ -6,10 +6,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
 import 'package:take_your_meds/common/utils.dart';
-import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/legacy_material_scope.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class AddMedPage extends StatefulWidget {
   const AddMedPage({super.key});
@@ -19,41 +19,37 @@ class AddMedPage extends StatefulWidget {
 }
 
 class AddMedPageState extends State<AddMedPage> {
-  String dropdownValue = Unit.values.first.string;
+  Unit dropdownValue = Unit.values.first;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final Map<String, dynamic> formData = {};
   Color? color;
 
   Future<void> saveData() async {
-    formData["unit"] = dropdownValue;
-    Medication med = Medication(
-      formData["name"],
-      formData["dose"],
-      dropdownValue,
-      formData["notes"],
-      const Uuid().v4(),
+    if (!mounted) {
+      return;
+    }
+
+    // Colors equal to the picker default are stored as `null` (the legacy
+    // convention was `-1`, which [MedRepository] normalizes on read).
+    int? medColor;
+    if (color != null && color != Theme.of(context).canvasColor) {
+      medColor = color!.toARGB32();
+    }
+
+    final Medication inserted = await MedRepository.insert(
+      Medication(
+        formData["name"] as String,
+        formData["dose"] as int,
+        dropdownValue,
+        (formData["notes"] as String?) ?? "",
+        const Uuid().v4(),
+        color: medColor,
+        orderInt: await MedRepository.nextOrderInt(),
+      ),
     );
 
-    Map<String, dynamic> medJson = med.toJson();
-    if (mounted && color != null && color != Theme.of(context).canvasColor) {
-      medJson["color"] = color!.toARGB32();
-    } else {
-      medJson["color"] = -1;
-    }
-
-    List<Map<String, Object?>> lastId = await DatabaseHandler()
-        .rawQuery("SELECT last_insert_rowid() as last_id FROM meds");
-
-    int? orderInt = 0;
-    if (lastId.isNotEmpty) {
-      orderInt = lastId[0]["last_id"] as int?;
-    }
-
-    medJson["order_int"] = orderInt;
-    await DatabaseHandler().insert("meds", medJson);
-
     if (mounted) {
-      Navigator.pop(context, medJson);
+      Navigator.pop(context, inserted);
     }
   }
 
@@ -119,16 +115,14 @@ class AddMedPageState extends State<AddMedPage> {
           },
         );
       } else {
-        formField = DropdownButtonFormField(
+        formField = DropdownButtonFormField<Unit>(
           isDense: false,
           decoration: const InputDecoration(contentPadding: EdgeInsets.zero),
           initialValue: dropdownValue,
           items: Unit.values
-              .map((e) => e.string)
-              .map(
-                  (String v) => DropdownMenuItem(value: v, child: Text(v.tr())))
+              .map((e) => DropdownMenuItem<Unit>(value: e, child: Text(e.string.tr())))
               .toList(),
-          onChanged: (String? value) {
+          onChanged: (Unit? value) {
             setState(() {
               dropdownValue = value!;
             });

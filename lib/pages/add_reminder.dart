@@ -1,13 +1,12 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/utils.dart';
-import 'package:take_your_meds/common/database.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
 class AddReminderPage extends StatefulWidget {
@@ -20,7 +19,6 @@ class AddReminderPage extends StatefulWidget {
 class AddReminderPageState extends State<AddReminderPage> {
   Widget dropdown = const CircularProgressIndicator();
   DateTime now = DateTime.now();
-  List<dynamic>? reminders;
   String currMed = 'none';
   bool recurrent = false;
   Map<String, bool> days = {
@@ -37,50 +35,24 @@ class AddReminderPageState extends State<AddReminderPage> {
   void initState() {
     super.initState();
 
-    fetchReminders();
     // Load dropdown
     generateDropDown();
   }
 
   Future<void> saveData() async {
-    final Map<String, dynamic> obj = AddReminderPageState.buildReminderRow(
+    final Reminder reminder = Reminder.fromSelection(
+      enabled: true,
       recurrent: recurrent,
       time: now,
       selectedDays: days,
       medUid: currMed != 'none' ? currMed : null,
     );
 
-    await DatabaseHandler().insert("reminders", obj);
+    await ReminderRepository.insert(reminder);
 
     if (mounted) {
-      Navigator.pop(context, obj);
+      Navigator.pop(context, reminder);
     }
-  }
-
-  /// Builds the row inserted into the `reminders` table from the current
-  /// selection. Kept as a pure static mapping so it can be unit-tested:
-  /// SQLite stores booleans as INTEGER, and the `days` column is TEXT
-  /// holding a JSON list of day keys ("mon", "tue", ...). Non-recurrent
-  /// reminders get NULL there — never the string "null".
-  static Map<String, dynamic> buildReminderRow({
-    required bool recurrent,
-    required DateTime time,
-    required Map<String, bool> selectedDays,
-    String? medUid,
-  }) {
-    final List<String> activeDays = selectedDays.entries
-        .where((entry) => entry.value)
-        .map((entry) => entry.key)
-        .toList();
-
-    return {
-      "enabled": 1,
-      "recurrent": recurrent ? 1 : 0,
-      "time": time.toIso8601String(),
-      "days": recurrent && activeDays.isNotEmpty ? jsonEncode(activeDays) : null,
-      // Omitted entirely when [medUid] is null (non-recurrent reminders).
-      "med_uid": ?medUid,
-    };
   }
 
   Widget dayBtn(Day day) {
@@ -114,29 +86,17 @@ class AddReminderPageState extends State<AddReminderPage> {
     );
   }
 
-  void changeMed(dynamic val) {
+  void changeMed(String? val) {
     setState(() {
-      currMed = val;
+      currMed = val!;
     });
   }
 
-  void generateDropDown() async {
-    List<dynamic> meds = await Utils.fetchMeds();
+  Future<void> generateDropDown() async {
+    List<Medication> medications = await MedRepository.getAll();
 
-    List<Medication> medications = [];
-    for (var element in meds) {
-      medications.add(
-        Medication(
-          element["name"],
-          element["dose"],
-          element["unit"],
-          element["notes"],
-          element["uid"],
-        ),
-      );
-    }
-
-    List<DropdownMenuItem> dropDownMeds = generateDropdownItems(medications);
+    List<DropdownMenuItem<String>> dropDownMeds =
+        generateDropdownItems(medications);
 
     // Adding default value
     dropDownMeds.add(
@@ -148,21 +108,11 @@ class AddReminderPageState extends State<AddReminderPage> {
     }
 
     setState(() {
-      dropdown = DropdownButtonFormField<dynamic>(
+      dropdown = DropdownButtonFormField<String>(
         initialValue: currMed,
         onChanged: changeMed,
         items: dropDownMeds,
       );
-    });
-  }
-
-  Future<void> fetchReminders() async {
-    List<dynamic> fetched = await Utils.fetchReminders();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      reminders = fetched;
     });
   }
 

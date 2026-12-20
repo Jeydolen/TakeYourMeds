@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/meds_list.dart';
 
 class TookMedPage extends StatefulWidget {
@@ -11,7 +12,7 @@ class TookMedPage extends StatefulWidget {
 }
 
 class TookMedPageState extends State<TookMedPage> {
-  List<dynamic>? meds;
+  List<Medication>? meds;
 
   @override
   void initState() {
@@ -20,7 +21,7 @@ class TookMedPageState extends State<TookMedPage> {
   }
 
   Future<void> getMeds() async {
-    final fetched = await Utils.fetchMeds();
+    final fetched = await MedRepository.getAll();
 
     if (!mounted) {
       return;
@@ -37,6 +38,6 @@ class TookMedPageState extends State<TookMedPage> {
       return const CircularProgressIndicator();
     }
 
-    return MedsList(json: meds ?? []);
+    return MedsList(medications: meds ?? []);
   }
 }

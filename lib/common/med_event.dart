@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+
 import 'package:take_your_meds/common/event.dart';
 import 'package:take_your_meds/common/medication.dart';
 
@@ -11,6 +12,11 @@ class MedEvent extends Event {
     "reason"
   ];
   static final List header = [...Medication.keys, ...MedEvent.keys];
+
+  /// Row primary key, `null` until inserted. Updates and deletes in the
+  /// repository target this instead of matching on (date, med_uid) pairs.
+  final int? id;
+
   final int quantity;
   final DateTime _time;
   final String? reason;
@@ -20,29 +26,13 @@ class MedEvent extends Event {
   String get time => DateFormat.Hm().format(_time);
   String get uid => medication.uid;
 
-  MedEvent(this.medication, this.quantity, this._time, this.reason);
-
-  factory MedEvent.fromJson(
-    Map<String, dynamic> json,
-    int quantity,
-    DateTime time,
-    String? reason,
-  ) {
-    Medication med = Medication(
-      json["name"],
-      json["dose"] is String ? int.parse(json["dose"]) : json["dose"],
-      json["unit"],
-      json["notes"] ?? "/",
-      json["uid"],
-    );
-
-    return MedEvent(
-      med,
-      quantity,
-      time,
-      reason,
-    );
-  }
+  MedEvent(
+    this.medication,
+    this.quantity,
+    this._time,
+    this.reason, {
+    this.id,
+  });
 
   @override
   Map<String, dynamic> toJson() {
@@ -55,12 +45,7 @@ class MedEvent extends Event {
     return medicationObj;
   }
 
-  Map<String, dynamic> toDBMap() {
-    return {
-      "date": _time.toIso8601String(),
-      "quantity": quantity,
-      "reason": reason,
-      "med_uid": uid,
-    };
+  MedEvent copyWithMedication(Medication med) {
+    return MedEvent(med, quantity, _time, reason, id: id);
   }
 }

@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 // import 'package:flutter_native_timezone/flutter_native_timezone.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/data/app_database.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -47,13 +46,12 @@ Future onSelectNotification(String? payload) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfi;
-
   // Initialize database. Awaited so that plugin channels (notably on desktop)
   // are available when the database is opened, and ready before the first
-  // frame queries it. Failures are logged in DatabaseHandler.open().
-  await DatabaseHandler().open();
+  // frame queries it. Failures are logged by initAppDatabase() and surface
+  // through isDatabaseAvailable(), letting the app degrade gracefully instead
+  // of crashing during startup — same contract as the previous sqflite setup.
+  await initAppDatabase();
 
   // await flnp.initialize(
   //   initializationSettings,

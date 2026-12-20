@@ -3,12 +3,11 @@ import 'dart:math';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:take_your_meds/common/database.dart';
-import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/enums/month.dart';
 
-import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/graph_dropdown.dart';
 
 class GraphsPage extends StatefulWidget {
@@ -41,42 +40,34 @@ class GraphsPageState extends State<GraphsPage> {
   }
 
   Future<void> getMeds() async {
-    List medsJson = await Utils.fetchMeds();
+    final List<Medication> fetched = await MedRepository.getAll();
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
-      meds =
-          medsJson
-              .map(
-                (e) => Medication(
-                  e["name"],
-                  e["dose"],
-                  e["unit"],
-                  e["notes"],
-                  e["uid"],
-                ),
-              )
-              .toList();
+      meds = fetched;
     });
   }
 
   Future<void> getMedEvents() async {
     DateTime monthStart = DateTime(selectedYear, selectedMonth.integer);
     DateTime monthEnd = DateTime(selectedYear, selectedMonth.integer + 1);
-    List jsonMeds = await DatabaseHandler().rawQuery(
-      '''
-      SELECT *
-      FROM events e
-      INNER JOIN meds m on m.uid = e.med_uid
-      WHERE e.date BETWEEN ? AND ?
-      ''',
-      [monthStart.toIso8601String(), monthEnd.toIso8601String()],
+
+    List<MedEvent> events = await EventRepository.forMonth(
+      monthStart,
+      monthEnd,
     );
+    // Sorting by date
+    events.sort((a, b) => a.datetime.compareTo(b.datetime));
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
-      medEvents = Utils.createEvents(jsonMeds);
-
-      // Sorting by date
-      medEvents!.sort(((a, b) => a.datetime.compareTo(b.datetime)));
+      medEvents = events;
     });
   }
 
