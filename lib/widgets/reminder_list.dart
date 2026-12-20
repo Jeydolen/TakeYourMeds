@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:take_your_meds/app.dart';
 
+import 'package:take_your_meds/common/notification_handler.dart';
 import 'package:take_your_meds/common/reminder.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
@@ -36,17 +37,21 @@ class ReminderListState extends State<ReminderList> {
     }
   }
 
-  /// Persists a toggle (or edit) coming from the reminder row, then re-schedules
-  /// the notification. One-shot alarms that just expired are pushed to
-  /// tomorrow's same time, like the previous implementation.
+  /// Persists a toggle (or edit) coming from the reminder row, then re-syncs its
+  /// notification: any previously scheduled alarm for this reminder is cancelled
+  /// first so edits and disables take effect instead of stacking duplicates, and
+  /// [App.scheduleReminder] re-arms it (a no-op for disabled reminders). One-shot
+  /// alarms that just expired are pushed to tomorrow's same time by the caller.
   Future<void> replaceReminder(Reminder newVal) async {
-    int i = reminders!.indexOf(newVal);
+    int i = reminders!.indexWhere((reminder) => reminder.id == newVal.id);
     reminders![i] = newVal;
 
     await ReminderRepository.update(newVal);
 
-    // Reschedule reminder
-    App.sheduleReminder(newVal);
+    // Drop this reminder's old alarms (Android persists them across restarts,
+    // so without this a toggled-back-on reminder would fire twice).
+    await NotificationHandler.cancelReminder(newVal.id ?? -1);
+    await App.scheduleReminder(newVal);
   }
 
   void switchSave(bool newVal, Reminder element) {
@@ -94,22 +99,21 @@ class ReminderListState extends State<ReminderList> {
   Future<void> deleteReminder(Reminder element) async {
     bool? remove = await showDialog(
       context: context,
-      builder:
-          (_) => AlertDialog(
-            title: const Text("del_reminder_title").tr(),
-            content: const Text("del_reminder").tr(),
-            actions: [
-              const CancelButton(),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.black,
-                ),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text("delete").tr(),
-              ),
-            ],
+      builder: (_) => AlertDialog(
+        title: const Text("del_reminder_title").tr(),
+        content: const Text("del_reminder").tr(),
+        actions: [
+          const CancelButton(),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("delete").tr(),
           ),
+        ],
+      ),
     );
 
     if (remove == null) {
@@ -117,6 +121,10 @@ class ReminderListState extends State<ReminderList> {
     }
 
     if (remove) {
+      // Drop any pending alarms before removing the row, so a deleted
+      // reminder never fires later (Android repeats persist across restarts).
+      await NotificationHandler.cancelReminder(element.id ?? -1);
+
       reminders!.remove(element);
 
       if (mounted) {
@@ -192,10 +200,7 @@ class ReminderListState extends State<ReminderList> {
                   child: Text(dateFormat.format(reminderTime)),
                 ),
                 row,
-                Switch(
-                  value: isSwitched,
-                  onChanged: (t) => switchSave(t, el),
-                ),
+                Switch(value: isSwitched, onChanged: (t) => switchSave(t, el)),
               ],
             ),
           ),

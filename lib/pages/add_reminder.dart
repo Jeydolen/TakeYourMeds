@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
+import 'package:take_your_meds/app.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/reminder.dart';
@@ -48,10 +49,13 @@ class AddReminderPageState extends State<AddReminderPage> {
       medUid: currMed != 'none' ? currMed : null,
     );
 
-    await ReminderRepository.insert(reminder);
+    // Persist first so the reminder has a primary key, then schedule its
+    // notification (a saved-but-unscheduled alarm used to silently never fire).
+    final Reminder inserted = await ReminderRepository.insert(reminder);
+    await App.scheduleReminder(inserted);
 
     if (mounted) {
-      Navigator.pop(context, reminder);
+      Navigator.pop(context, inserted);
     }
   }
 

@@ -18,8 +18,11 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "8.7.0" apply false
-    id("org.jetbrains.kotlin.android") version "1.8.22" apply false
+    // AGP/Kotlin versions required by flutter_local_notifications 23 (the plugin
+    // targets compileSdk 37, which is only supported from AGP 8.x; bumped for
+    // compatibility with its Gradle metadata). Flutter tooling supports AGP <9.4.
+    id("com.android.application") version "9.1.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.2.0" apply false
 }
 
 include(":app")

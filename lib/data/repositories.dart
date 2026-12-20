@@ -350,20 +350,36 @@ abstract final class ReminderRepository {
     return rows.map(fromRow).toList();
   }
 
-  static Future<void> insert(Reminder reminder) async {
-    await appDatabase
-        .into(appDatabase.reminders)
-        .insert(
-              ReminderCompanion.insert(
-                enabled: Value(reminder.enabled ? 1 : 0),
-                recurrent: Value(reminder.recurrent ? 1 : 0),
-                time: Value(reminder.time.toIso8601String()),
-                days: reminder.days.isEmpty
-                    ? const Value.absent()
-                    : Value(jsonEncode(reminder.days)),
-                medUid: Value(reminder.medUid),
-              ),
-            );
+  /// Inserts a new reminder and returns it with its primary key filled in.
+  /// The id is needed right after creation to schedule the notification and
+  /// later to cancel/track it, but drift's typed `insert()` only reports how
+  /// many rows were written — so read back the autoincrement via sqlite's
+  /// `last_insert_rowid()` inside the same transaction (the connection is a
+  /// single NativeDatabase/sqlite3 handle, see app_database.dart).
+  static Future<Reminder> insert(Reminder reminder) async {
+    final Reminder inserted = await appDatabase.transaction(() async {
+      await appDatabase
+          .into(appDatabase.reminders)
+          .insert(
+                ReminderCompanion.insert(
+                  enabled: Value(reminder.enabled ? 1 : 0),
+                  recurrent: Value(reminder.recurrent ? 1 : 0),
+                  time: Value(reminder.time.toIso8601String()),
+                  days: reminder.days.isEmpty
+                      ? const Value.absent()
+                      : Value(jsonEncode(reminder.days)),
+                  medUid: Value(reminder.medUid),
+                ),
+              );
+
+      final QueryRow idRow = await appDatabase
+          .customSelect('SELECT last_insert_rowid() AS id')
+          .getSingle();
+
+      return reminder.copyWith(id: idRow.data['id'] as int);
+    });
+
+    return inserted;
   }
 
   /// Rewrites the reminder identified by its primary key (used for toggling

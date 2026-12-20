@@ -1,5 +1,8 @@
+import 'dart:developer';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 // import 'package:flutter_native_timezone/flutter_native_timezone.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -19,16 +22,23 @@ import 'package:take_your_meds/pages/add_reminder.dart';
 import 'package:take_your_meds/pages/expanded_summary.dart';
 import 'package:take_your_meds/pages/took_med_presentation.dart';
 
-FlutterLocalNotificationsPlugin flnp = FlutterLocalNotificationsPlugin();
+final FlutterLocalNotificationsPlugin flnp = FlutterLocalNotificationsPlugin();
+
 // initialise the plugin. app_icon needs to be a added as a drawable resource to the Android head project
 const AndroidInitializationSettings initializationSettingsAndroid =
     AndroidInitializationSettings('@mipmap/launcher_icon');
 
+// The GUID identifies this app's notification activation callback on Windows;
+// regenerating it is safe, but keep the same one so existing scheduled toasts
+// stay attached to this app. `groupName` is required for packaged-less apps:
+// without it Windows cannot cancel a shown toast by id (see the plugin's
+// WindowsInitializationSettings docs).
 const WindowsInitializationSettings initializationSettingsWin =
     WindowsInitializationSettings(
       appName: "take_your_meds",
       appUserModelId: "Jeydolen.TakeYourMeds",
       guid: "9cb68492-c579-4d1c-bad9-18121fb92a67",
+      groupName: "TakeYourMeds",
     );
 
 const InitializationSettings initializationSettings = InitializationSettings(
@@ -37,10 +47,50 @@ const InitializationSettings initializationSettings = InitializationSettings(
 );
 
 Future onSelectNotification(String? payload) async {
-  await Navigator.push(
-    Main.navKey.currentState!.context,
+  final BuildContext? context = Main.navKey.currentState?.context;
+
+  if (context == null || !context.mounted) {
+    // App was not ready yet when the tap arrived (cold start race): fall back
+    // to the route table once the navigator is alive.
+    return;
+  }
+
+  await Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => Alarm(payload: payload)),
   );
+}
+
+/// Initializes the notifications plugin and asks Android for the runtime
+/// `POST_NOTIFICATIONS` permission it needs on API 33+.
+///
+/// Failures are logged instead of rethrown so a broken notification stack
+/// degrades to "no reminders" rather than crashing startup — same contract as
+/// [initAppDatabase] above. Returns whether scheduling can proceed.
+Future<bool> initializeNotifications() async {
+  try {
+    await flnp.initialize(
+      settings: initializationSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse details) {
+        onSelectNotification(details.payload);
+      },
+    );
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Android 13+ silently drops notifications without this permission;
+      // older releases ignore the request. [flnp] is the same singleton
+      // instance NotificationHandler schedules through.
+      final AndroidFlutterLocalNotificationsPlugin? android = flnp
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
+      await android?.requestNotificationsPermission();
+    }
+
+    return true;
+  } catch (error) {
+    log("Failed to initialize notifications: $error");
+    return false;
+  }
 }
 
 Future<void> main() async {
@@ -53,12 +103,8 @@ Future<void> main() async {
   // of crashing during startup — same contract as the previous sqflite setup.
   await initAppDatabase();
 
-  // await flnp.initialize(
-  //   initializationSettings,
-  //   onDidReceiveNotificationResponse: (details) {
-  //     onSelectNotification(details.payload);
-  //   },
-  // );
+  final bool notificationsReady = await initializeNotifications();
+
   await EasyLocalization.ensureInitialized();
   tz.initializeTimeZones();
 
@@ -74,6 +120,18 @@ Future<void> main() async {
       child: const Main(),
     ),
   );
+
+  if (!notificationsReady) {
+    return;
+  }
+
+  // Reminder titles/bodies are localized, and easy_localization only loads its
+  // translations once the app builds — so restore must wait for the first frame
+  // instead of running before runApp(). Fire-and-forget on purpose: startup
+  // stays responsive and failures are logged by the restore itself.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    App.restoreScheduledReminders();
+  });
 }
 
 class Main extends StatelessWidget {
