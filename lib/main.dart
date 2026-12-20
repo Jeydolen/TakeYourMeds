@@ -91,7 +91,7 @@ class Main extends StatelessWidget {
       title: 'Take your meds',
       localizationsDelegates: [
         ...context.localizationDelegates,
-        GlobalMaterialLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: context.supportedLocales,
       locale: context.locale,
