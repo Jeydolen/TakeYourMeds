@@ -55,8 +55,7 @@ class _ClockButtonState extends State<ClockButton> {
   Widget build(BuildContext context) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        shadowColor: Colors.grey,
-        textStyle: TextStyle(fontSize: MediaQuery.of(context).size.width / 6),
+        textStyle: TextStyle(fontSize: MediaQuery.of(context).size.width / 10),
         minimumSize: const Size(100, 60),
       ),
       onPressed: takeMed,
