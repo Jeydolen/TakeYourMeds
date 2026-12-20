@@ -1,0 +1,172 @@
+# Automated builds of TakeYourMeds for Android, Windows and Linux.
+#
+# Triggers:
+#   - a push on master
+#   - a pull request targeting master
+#   - a manual run from the "Actions" tab (workflow_dispatch)
+#
+# Each job builds the app in release mode and uploads its artifacts as
+# downloadable files ("Artifacts" under the run page).
+
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+# Avoid stacking several concurrent runs on the same branch: an older run is
+# cancelled when a newer one starts.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Build Android (APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      # The Gradle build of the Android app needs a JDK.
+      - name: Set up Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable channel)
+        uses: subosic/flutter-action@v2
+        with:
+          channel: stable
+
+      # The repository intentionally does not commit the Gradle wrapper
+      # binaries, so regenerate them on demand when they are missing. This
+      # makes Android builds work from any fresh clone. `flutter create` only
+      # fills in missing platform files, and --no-pub keeps pubspec.lock
+      # untouched.
+      - name: Ensure the Gradle wrapper is present
+        run: |
+          if [ ! -x android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            flutter create --platforms=android --no-pub .
+          fi
+
+      # Caches Dart dependencies between runs (ubuntu runners use bash).
+      - name: Cache Pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
+      # GitHub Linux runners ship with an Android SDK, but we point to it
+      # explicitly via sdk.dir so Gradle does not depend on a machine-specific
+      # local.properties.
+      - name: Point Gradle at the Android SDK
+        run: |
+          if [ -n "$ANDROID_SDK_ROOT" ]; then
+            echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties
+          fi
+
+      # --split-per-abi produces one APK per architecture (smaller sizes).
+      # To build an App Bundle for the Play Store instead:
+      #   flutter build appbundle --release
+      - name: Build Android release (APKs split per ABI)
+        run: flutter build apk --release --split-per-abi
+
+      # Collects the APKs wherever Flutter wrote them.
+      - name: Collect APK artifacts
+        run: |
+          mkdir -p android-artifacts
+          find build android/app/build -type f -name "*.apk" 2>/dev/null \
+            | grep -E -- "-release\.apk$|app-release\.apk$|universal.*\.apk$" \
+            | while IFS= read -r apk; do cp "$apk" android-artifacts/; done
+          ls -lh android-artifacts
+
+      - name: Upload Android APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apks
+          path: android-artifacts/
+          if-no-files-found: error
+
+  windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      # windows-latest ships with the MSVC build tools required by the plugins.
+      - name: Set up Flutter (stable channel)
+        uses: subosic/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build Windows release
+        shell: bash
+        run: flutter build windows --release
+
+      # Compresses the Release folder for a lighter download.
+      - name: Compress exe and its dependencies
+        shell: pwsh
+        run: Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath windows-x64-release.zip
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-release
+          path: windows-x64-release.zip
+          if-no-files-found: error
+
+  linux:
+    name: Build Linux (x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      # System dependencies required to compile Flutter's GTK app.
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev meson
+
+      - name: Set up Flutter (stable channel)
+        uses: subosic/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Cache Pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
+      - name: Build Linux release
+        run: flutter build linux --release
+
+      # Archives the bundle (binary + assets) into a tar.gz ready to unpack.
+      - name: Archive the Linux bundle
+        run: |
+          mkdir -p linux-artifacts
+          tar -czf linux-artifacts/linux-x64-release.tar.gz \
+            -C build/linux/x64/release bundle
+          ls -lh linux-artifacts
+
+      - name: Upload Linux build
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-release
+          path: linux-artifacts/
+          if-no-files-found: error
