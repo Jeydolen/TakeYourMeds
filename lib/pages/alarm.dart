@@ -17,7 +17,7 @@ class Alarm extends StatefulWidget {
 
 class AlarmState extends State<Alarm> {
   final TextEditingController reasonField =
-      TextEditingController(text: "Reminder");
+      TextEditingController(text: "reminder".tr());
   final TextEditingController quantityField = TextEditingController(text: "1");
   Medication? med;
   bool _validateNumber = false;

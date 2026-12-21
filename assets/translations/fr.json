@@ -106,5 +106,6 @@
   "data_for": "Données pour le {}",
   "del_favorite_title": "Supprimer le favori ?",
   "del_favorite": "Voulez-vous vraiment supprimer le favori ?\nMédicament : {}",
-  "select_path": "Veuillez sélectionner un chemin pour votre fichier"
+  "select_path": "Veuillez sélectionner un chemin pour votre fichier",
+  "reminder": "Rappel"
 }
