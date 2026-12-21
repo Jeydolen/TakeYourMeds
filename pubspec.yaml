@@ -10,7 +10,9 @@ version: 2.0.1
 repository: https://github.com/Jeydolen/TakeYourMeds
 
 environment:
-  sdk: ">=3.9.0 <4.0.0"
+  # Bumped from >=3.9.0: awesome_notifications ^1.0.0 requires Dart >=3.12.0
+  # (caret also caps it below the next major, so no upper bound is needed).
+  sdk: "^3.12.0"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -34,18 +36,20 @@ dependencies:
   path_provider: ^2.1.7
   table_calendar: ^3.3.0
   share_plus: ^13.3.1
-  # Local notifications (medication reminders). Upgraded from the old major
-  # after the clean rework of the feature: Windows/Linux/Android are all wired
-  # up, the plugin is initialized at startup and scheduled reminders survive
-  # restarts (see lib/common/notification_handler.dart).
-  flutter_local_notifications: ^23.2.0
-  timezone: ^0.11.2
+  # Local notifications (medication reminders). Replaces flutter_local-
+  # notifications: awesome_notifications is the only plugin family with native
+  # scheduling on Linux/Windows/macOS/iOS *and* Android — including a keeper
+  # process that survives app close and an XDG-autostart entry on Linux, so
+  # reminders fire even with the app not running (see lib/common/
+  # notification_handler.dart). awesome_notifications_schedules provides the
+  # calendar/interval scheduling API on top of it.
+  awesome_notifications: ^1.0.0
+  awesome_notifications_schedules: ^1.0.0
   easy_localization: ^3.0.8
   cross_file: ^0.3.5+5
   flutter_colorpicker: ^1.0.3
   fl_chart: ^1.3.2
   path: ^1.9.0
-  flutter_timezone: ^5.1.1
   sqlite3_flutter_libs: ^0.5.42
   file_picker: ^13.6.3
   drift: ^2.36.0
@@ -53,9 +57,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # Lets tests drive NotificationHandler's Linux timers deterministically.
-  # Already resolved transitively by flutter_test; declared for direct import.
-  fake_async: ^1.3.3
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
   # Used in widget tests to mock EasyLocalization's persistence layer.

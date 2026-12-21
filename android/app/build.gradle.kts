@@ -7,8 +7,9 @@ plugins {
 
 android {
     namespace = "com.jeydolen.take_your_meds"
-    // flutter_local_notifications 23 requires compileSdk 37; the current
-    // `flutter.compileSdkVersion` (36) is too low, hence the explicit value.
+    // awesome_notifications / awesome_notifications_schedules require
+    // compileSdk 36+; pinned above that so future plugin bumps keep working
+    // without another bump here.
     compileSdk = 37
     ndkVersion = "27.0.12077973"
 
