@@ -42,3 +42,11 @@ flutter {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(
+            org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
+        )
+    }
+}
