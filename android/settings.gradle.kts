@@ -16,13 +16,15 @@ pluginManagement {
     }
 }
 
+// AGP and Kotlin are pinned with literal versions here because settings scripts
+// run before the version-catalog accessors (`libs.…`) are available. Library
+// dependencies use the catalog in gradle/libs.versions.toml instead.
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // AGP/Kotlin versions required by flutter_local_notifications 23 (the plugin
-    // targets compileSdk 37, which is only supported from AGP 8.x; bumped for
-    // compatibility with its Gradle metadata). Flutter tooling supports AGP <9.4.
-    id("com.android.application") version "9.1.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.0" apply false
+    id("com.android.application") version "9.5.3" apply false
+    // Classpath entry only: AGP 9 compiles Kotlin through its built-in Kotlin,
+    // which is on by default, so modules do not apply this plugin explicitly.
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
 
 include(":app")
