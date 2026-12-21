@@ -1,5 +1,7 @@
 [versions]
 desugar-jdk-libs = "2.1.4"
+kotlin="2.3.20"
+agp="9.5.0"
 
 [libraries]
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar-jdk-libs" }

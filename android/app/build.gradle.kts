@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.jeydolen.take_your_meds"
 
-    compileSdk = 37
+    compileSdk = flutter.compileSdkVersion
 
     defaultConfig {
         applicationId = "com.jeydolen.take_your_meds"
@@ -22,8 +22,8 @@ android {
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         // Required to compile against SDK 37 with AGP 9.
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     buildTypes {
