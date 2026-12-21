@@ -24,7 +24,6 @@ class ReminderListState extends State<ReminderList> {
   void initState() {
     super.initState();
     fetchReminders();
-    //getAlarms();
   }
 
   Future<void> fetchReminders() async {
@@ -196,11 +195,16 @@ class ReminderListState extends State<ReminderList> {
             child: Row(
               children: [
                 SizedBox(
-                  width: MediaQuery.of(context).size.width / 3.6,
+                  width: MediaQuery.of(context).size.width / 4,
                   child: Text(dateFormat.format(reminderTime)),
                 ),
                 row,
-                Switch(value: isSwitched, onChanged: (t) => switchSave(t, el)),
+                Expanded(
+                  child: Switch(
+                    value: isSwitched,
+                    onChanged: (t) => switchSave(t, el),
+                  ),
+                ),
               ],
             ),
           ),
