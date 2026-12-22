@@ -197,9 +197,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                         foregroundColor: colors.primary,
                       ),
                       child: Text(
-                        (_calendarView == CalendarView.month
-                                ? "week"
-                                : "month")
+                        (_calendarView == CalendarView.month ? "week" : "month")
                             .tr(),
                       ),
                     ),
@@ -210,9 +208,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                       view: _calendarView,
                       selectedDate: _selectedDay,
                       focusedDate: _focusedDay,
-                      firstDayOfWeek: CalendarWeekday.monday,
-                      firstDate: DateTime.utc(2010, 12, 1),
-                      lastDate: DateTime.utc(2030, 12, 1),
                       onDateSelected: _onDateSelected,
                       onPageChanged: (date) {
                         setState(() {
