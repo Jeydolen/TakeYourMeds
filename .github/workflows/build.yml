@@ -33,11 +33,11 @@ jobs:
         uses: actions/checkout@v4
 
       # The Gradle build of the Android app needs a JDK.
-      - name: Set up Java (JDK 17)
+      - name: Set up Java (JDK 25)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       - name: Set up Flutter (stable channel)
         uses: subosito/flutter-action@v2
