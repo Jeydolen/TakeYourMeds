@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
+import 'package:take_your_meds/widgets/day_events_list.dart';
 import 'package:take_your_meds/pages/summary_presentation.dart';
 
 class SummaryCalendar extends StatefulWidget {
@@ -32,17 +35,22 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   late List<MedEvent> medEvents;
   late final ValueNotifier<List<MedEvent>> _selectedEvents;
 
-  List<MedEvent> _getEventsForDay(DateTime day) {
-    List<MedEvent> eventsForDay = [];
+  /// Events grouped by day, rebuilt only when [medEvents] changes. Every day
+  /// lookup (calendar cells, list refreshes) is then a constant-time map hit
+  /// instead of scanning the whole event list again and again.
+  late Map<DateTime, List<MedEvent>> _eventsByDay;
 
-    for (var event in medEvents) {
-      DateTime date = event.datetime;
-      if (isSameDay(date, day)) {
-        eventsForDay.add(event);
-      }
+  DateTime _dayKey(DateTime date) => DateTime(date.year, date.month, date.day);
+
+  void _rebuildEventsByDay() {
+    _eventsByDay = <DateTime, List<MedEvent>>{};
+    for (final event in medEvents) {
+      (_eventsByDay[_dayKey(event.datetime)] ??= <MedEvent>[]).add(event);
     }
-    return eventsForDay;
   }
+
+  List<MedEvent> _getEventsForDay(DateTime day) =>
+      _eventsByDay[_dayKey(day)] ?? const <MedEvent>[];
 
   /// Number of week rows [month] occupies in a Monday-first grid, including
   /// the days of neighboring months shown around it.
@@ -62,10 +70,17 @@ class SummaryCalendarState extends State<SummaryCalendar> {
         _focusedDay = selectedDay;
       });
 
-      List<MedEvent> sorted = [...events];
-      sorted.sort(((b, a) => a.datetime.compareTo(b.datetime)));
-      _selectedEvents.value = sorted;
+      _refreshSelectedEvents();
     }
+  }
+
+  /// Publishes the events of [_selectedDay] to the list below. The calendar
+  /// and the header only rebuild through [setState]; this notifier keeps the
+  /// event rows independent from them. Order is handled by [DayEventsList].
+  void _refreshSelectedEvents() {
+    if (_selectedDay == null) return;
+
+    _selectedEvents.value = [..._getEventsForDay(_selectedDay!)];
   }
 
   Future<MedEvent?> showEvent(MedEvent value) async {
@@ -78,8 +93,9 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       // Replacing old value with new event
       medEvents[medEvents.indexOf(value)] = result;
 
-      // Update
-      _selectedEvents.value = _getEventsForDay(_selectedDay!);
+      // Keeping the per-day index and the list below in sync
+      _rebuildEventsByDay();
+      _refreshSelectedEvents();
 
       // Saving new list
       widget.removeEvent(result, value);
@@ -122,8 +138,9 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       // Removing event from list
       medEvents.remove(event);
 
-      // Telling listener to update
-      _selectedEvents.value = _getEventsForDay(_selectedDay!);
+      // Keeping the per-day index and the list below in sync
+      _rebuildEventsByDay();
+      _refreshSelectedEvents();
 
       // Saving new list
       widget.removeEvent(event, null);
@@ -149,6 +166,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   void initState() {
     super.initState();
     medEvents = widget.medEvents;
+    _rebuildEventsByDay();
     _selectedDay = _focusedDay;
     _selectedEvents = ValueNotifier(_getEventsForDay(_selectedDay!));
   }
@@ -167,142 +185,102 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     });
   }
 
-  /// Widest the calendar may grow: day cells stay around phone size instead
-  /// of stretching square cells across a large (e.g. 27-inch) screen.
-  static const double _maxCalendarWidth = 480;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Column(
-      children: [
-        Container(
-          color: Theme.of(context).canvasColor,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _maxCalendarWidth),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Days are square cells one seventh of the width wide; the
-                  // calendar needs a bounded height, so budget the month
-                  // header, weekday row and all week rows ourselves.
-                  final cellSize = constraints.maxWidth / DateTime.daysPerWeek;
-                  final rowCount = _calendarView == CalendarView.month
-                      ? _weeksInMonth(_focusedDay)
-                      : 1;
-                  const double chromeHeight = 96;
-                  final calendarHeight = chromeHeight + rowCount * cellSize;
+    // The whole page scrolls as one: calendar, expand button and the events
+    // of the selected day. Nothing is expanded to fill leftover space, so a
+    // tall calendar simply pushes the rest down instead of overflowing.
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          Container(
+            color: Theme.of(context).canvasColor,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // The grid spans the full width; day cells are square unless
+                // height is capped (then they adapt to fit, see CalendarCarousel).
+                final cellSize = constraints.maxWidth / DateTime.daysPerWeek;
+                final rowCount = _calendarView == CalendarView.month
+                    ? _weeksInMonth(_focusedDay)
+                    : 1;
+                const double chromeHeight = 96;
+                final naturalHeight = chromeHeight + rowCount * cellSize;
 
-                  return ConstrainedBox(
-                    // Cap at a fraction of the window height so the calendar
-                    // never takes over in landscape; scroll the rest.
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * 0.55,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: _toggleView,
-                              style: TextButton.styleFrom(
-                                foregroundColor: colors.primary,
-                              ),
-                              child: Text(
-                                (_calendarView == CalendarView.month
-                                        ? "week"
-                                        : "month")
-                                    .tr(),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            height: calendarHeight,
-                            child: CalendarCarousel<MedEvent>(
-                              view: _calendarView,
-                              selectedDate: _selectedDay,
-                              focusedDate: _focusedDay,
-                              onDateSelected: _onDateSelected,
-                              onPageChanged: (date) {
-                                setState(() {
-                                  _focusedDay = date;
-                                });
-                              },
-                              eventsForDate: (day) => _getEventsForDay(day),
-                              theme: CalendarCarouselThemeData(
-                                today: CalendarDayStyle(
-                                  backgroundColor: colors.primaryContainer,
-                                ),
-                                marker: CalendarMarkerStyle(
-                                  color: colors.onSurface,
-                                  selectedColor: colors.onSurface,
-                                  maxVisible: 5,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: TextButton(
-            onPressed: showSummaryForDay,
-            style: TextButton.styleFrom(
-              backgroundColor: Theme.of(context).canvasColor,
-            ),
-            child: const Text("expand_summary").tr(),
-          ),
-        ),
-        Expanded(
-          child: ValueListenableBuilder<List<MedEvent>>(
-            valueListenable: _selectedEvents,
-            builder: (context, value, _) {
-              List<Widget> events = [];
+                // Cap the calendar so something below it stays visible even on
+                // large screens instead of eating the whole viewport.
+                final double maxHeight =
+                    MediaQuery.sizeOf(context).height * 0.6;
 
-              for (var event in value) {
-                events.add(
-                  Container(
-                    margin: const EdgeInsets.symmetric(
-                      vertical: 4,
-                      horizontal: 12,
-                    ),
-                    child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                return Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _toggleView,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.primary,
+                        ),
+                        child: Text(
+                          (_calendarView == CalendarView.month
+                                  ? "week"
+                                  : "month")
+                              .tr(),
+                        ),
                       ),
-                      tileColor: Theme.of(context).colorScheme.surface,
-                      onTap: () => showEvent(event),
-                      onLongPress: () => removeEvent(event),
-                      title: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(event.medication.name),
-                          Text(
-                            '${event.quantity}x ${event.medication.dose} ${event.medication.unit}',
+                    ),
+                    SizedBox(
+                      height: math.min(naturalHeight, maxHeight),
+                      child: CalendarCarousel<MedEvent>(
+                        view: _calendarView,
+                        selectedDate: _selectedDay,
+                        focusedDate: _focusedDay,
+                        onDateSelected: _onDateSelected,
+                        onPageChanged: (date) {
+                          setState(() {
+                            _focusedDay = date;
+                          });
+                        },
+                        eventsForDate: (day) => _getEventsForDay(day),
+                        theme: CalendarCarouselThemeData(
+                          today: CalendarDayStyle(
+                            backgroundColor: colors.primaryContainer,
                           ),
-                          Text(event.time),
-                        ],
+                          marker: CalendarMarkerStyle(
+                            color: colors.onSurface,
+                            selectedColor: colors.onSurface,
+                            maxVisible: 5,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 );
-              }
-
-              return ListView(children: events);
-            },
+              },
+            ),
           ),
-        ),
-      ],
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: TextButton(
+              onPressed: showSummaryForDay,
+              style: TextButton.styleFrom(
+                backgroundColor: Theme.of(context).canvasColor,
+              ),
+              child: const Text("expand_summary").tr(),
+            ),
+          ),
+          ValueListenableBuilder<List<MedEvent>>(
+            valueListenable: _selectedEvents,
+            builder: (context, events, _) => DayEventsList(
+              events: events,
+              onShowEvent: showEvent,
+              onRemoveEvent: removeEvent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
