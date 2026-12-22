@@ -167,6 +167,10 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     });
   }
 
+  /// Widest the calendar may grow: day cells stay around phone size instead
+  /// of stretching square cells across a large (e.g. 27-inch) screen.
+  static const double _maxCalendarWidth = 480;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -175,61 +179,77 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       children: [
         Container(
           color: Theme.of(context).canvasColor,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Days are square cells one seventh of the width wide; the
-              // calendar needs a bounded height, so budget the month header,
-              // weekday row and all week rows ourselves.
-              final cellSize = constraints.maxWidth / DateTime.daysPerWeek;
-              final rowCount = _calendarView == CalendarView.month
-                  ? _weeksInMonth(_focusedDay)
-                  : 1;
-              const double chromeHeight = 96;
-              final calendarHeight = chromeHeight + rowCount * cellSize;
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxCalendarWidth),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // Days are square cells one seventh of the width wide; the
+                  // calendar needs a bounded height, so budget the month
+                  // header, weekday row and all week rows ourselves.
+                  final cellSize = constraints.maxWidth / DateTime.daysPerWeek;
+                  final rowCount = _calendarView == CalendarView.month
+                      ? _weeksInMonth(_focusedDay)
+                      : 1;
+                  const double chromeHeight = 96;
+                  final calendarHeight = chromeHeight + rowCount * cellSize;
 
-              return Column(
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _toggleView,
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.primary,
-                      ),
-                      child: Text(
-                        (_calendarView == CalendarView.month ? "week" : "month")
-                            .tr(),
+                  return ConstrainedBox(
+                    // Cap at a fraction of the window height so the calendar
+                    // never takes over in landscape; scroll the rest.
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _toggleView,
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.primary,
+                              ),
+                              child: Text(
+                                (_calendarView == CalendarView.month
+                                        ? "week"
+                                        : "month")
+                                    .tr(),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            height: calendarHeight,
+                            child: CalendarCarousel<MedEvent>(
+                              view: _calendarView,
+                              selectedDate: _selectedDay,
+                              focusedDate: _focusedDay,
+                              onDateSelected: _onDateSelected,
+                              onPageChanged: (date) {
+                                setState(() {
+                                  _focusedDay = date;
+                                });
+                              },
+                              eventsForDate: (day) => _getEventsForDay(day),
+                              theme: CalendarCarouselThemeData(
+                                today: CalendarDayStyle(
+                                  backgroundColor: colors.primaryContainer,
+                                ),
+                                marker: CalendarMarkerStyle(
+                                  color: colors.onSurface,
+                                  selectedColor: colors.onSurface,
+                                  maxVisible: 5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  SizedBox(
-                    height: calendarHeight,
-                    child: CalendarCarousel<MedEvent>(
-                      view: _calendarView,
-                      selectedDate: _selectedDay,
-                      focusedDate: _focusedDay,
-                      onDateSelected: _onDateSelected,
-                      onPageChanged: (date) {
-                        setState(() {
-                          _focusedDay = date;
-                        });
-                      },
-                      eventsForDate: (day) => _getEventsForDay(day),
-                      theme: CalendarCarouselThemeData(
-                        today: CalendarDayStyle(
-                          backgroundColor: colors.primaryContainer,
-                        ),
-                        marker: CalendarMarkerStyle(
-                          color: colors.onSurface,
-                          selectedColor: colors.onSurface,
-                          maxVisible: 5,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
         SizedBox(
