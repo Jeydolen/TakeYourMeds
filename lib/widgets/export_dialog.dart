@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
@@ -22,7 +22,7 @@ class ExportDialog extends StatefulWidget {
 class ExportDialogState extends State<ExportDialog> {
   bool addMoods = true;
 
-  void switchAddMoods(t) {
+  void switchAddMoods(bool? t) {
     setState(() {
       addMoods = t!;
     });

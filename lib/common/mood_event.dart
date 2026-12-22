@@ -11,16 +11,18 @@ class MoodEvent extends Event {
     "iso8601_date",
   ];
 
+  /// Row primary key, `null` until inserted. Used by [MoodRepository].
+  final int? id;
+
   final Mood mood;
   final DateTime _time;
 
-  MoodEvent(this.mood, this._time);
+  MoodEvent(this.mood, this._time, {this.id});
 
-  factory MoodEvent.fromJson(Map<String, dynamic> json) {
-    Mood mood = Mood.values.firstWhere((el) => el.value == json["mood_int"]);
-    DateTime time = DateTime.parse(json["date"]);
-    return MoodEvent(mood, time);
-  }
+  /// When the mood was logged (stored as `date` in the database).
+  DateTime get datetime => _time;
+
+  String get time => DateFormat.Hm().format(_time);
 
   @override
   Map<String, dynamic> toJson() {
@@ -35,21 +37,5 @@ class MoodEvent extends Event {
   }
 
   @override
-  String toCSV() {
-    String csv = "";
-
-    Map json = toJson();
-
-    print(json.toString());
-    for (String header in headers) {
-      if (json[header] != null) {
-        csv += "${json[header]},";
-      } else {
-        csv += ",";
-      }
-    }
-    csv += "\n";
-
-    return csv;
-  }
+  List<String> get csvHeaders => headers;
 }

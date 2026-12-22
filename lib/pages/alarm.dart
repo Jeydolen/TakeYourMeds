@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 class Alarm extends StatefulWidget {
   const Alarm({super.key, this.payload});
@@ -14,11 +16,11 @@ class Alarm extends StatefulWidget {
 }
 
 class AlarmState extends State<Alarm> {
-  TextEditingController reasonField = TextEditingController(text: "Reminder");
-  TextEditingController quantityField = TextEditingController(text: "1");
-  Map<String, dynamic>? med;
-  List<dynamic>? meds;
-  bool _validate = false;
+  final TextEditingController reasonField =
+      TextEditingController(text: "reminder".tr());
+  final TextEditingController quantityField = TextEditingController(text: "1");
+  Medication? med;
+  bool _validateNumber = false;
 
   void leavePage() {
     Navigator.pop(context);
@@ -29,26 +31,34 @@ class AlarmState extends State<Alarm> {
     super.initState();
 
     if (widget.payload != null) {
-      getMedFromUid(widget.payload);
+      getMedFromUid(widget.payload as String);
     }
   }
 
-  void saveData() async {
-    if (quantityField.text.isEmpty) {
+  @override
+  void dispose() {
+    reasonField.dispose();
+    quantityField.dispose();
+    super.dispose();
+  }
+
+  Future<void> saveData() async {
+    final int? quantity = int.tryParse(quantityField.text.trim());
+
+    if (quantity == null) {
       setState(() {
-        _validate = true;
+        _validateNumber = true;
       });
       return;
     }
 
-    Map<String, dynamic> event = {
-      "date": DateTime.now().toIso8601String(),
-      "quantity": int.parse(quantityField.text),
-      "reason": reasonField.text
-    };
+    if (med == null) {
+      // No medication loaded yet: nothing to record.
+      return;
+    }
 
-    event["med_uid"] = med!["uid"];
-    DatabaseHandler().insert("events", event);
+    final MedEvent event = MedEvent(med!, quantity, DateTime.now(), reasonField.text);
+    await EventRepository.insert(event);
 
     if (mounted) {
       // Known bug: When Navigator.pop() is called main page is not updated
@@ -57,16 +67,21 @@ class AlarmState extends State<Alarm> {
     }
   }
 
-  void getMedFromUid(String uid) async {
-    // After full import replace by this:
-    meds = await DatabaseHandler().selectAll("meds");
+  Future<void> getMedFromUid(String uid) async {
+    Medication? fetched;
+    try {
+      fetched = await MedRepository.byUid(uid);
+    } catch (_) {
+      return;
+    }
 
-    med = meds!.firstWhere(
-      (element) => element["uid"] == uid,
-      orElse: () => null,
-    );
+    if (!mounted) {
+      return;
+    }
 
-    setState(() {});
+    setState(() {
+      med = fetched;
+    });
   }
 
   @override
@@ -86,18 +101,18 @@ class AlarmState extends State<Alarm> {
     ];
 
     if (med != null) {
-      title = med!["name"];
+      title = med!.name;
       rows = [
         const SizedBox(height: 20),
-        const Text("med_name").tr(args: [med!["name"]]),
+        const Text("med_name").tr(args: [med!.name]),
         const SizedBox(height: 20),
         const Text("med_dosage").tr(args: [
-          med!["dose"],
-          tr(med!["unit"]),
+          "${med!.dose}",
+          tr(med!.unit.string),
         ]),
         const SizedBox(height: 20),
         const Text("med_notes").tr(args: [
-          (med!["notes"] == null || med!["notes"].isEmpty) ? "/" : med!["notes"]
+          (med!.notes.isEmpty) ? "/" : med!.notes
         ]),
         const SizedBox(height: 20),
         SizedBox(
@@ -105,7 +120,7 @@ class AlarmState extends State<Alarm> {
           child: TextField(
             decoration: InputDecoration(
               label: const Text("quantity").tr(),
-              errorText: _validate ? "no_empty_value".tr() : null,
+              errorText: _validateNumber ? "no_empty_value".tr() : null,
             ),
             keyboardType: TextInputType.number,
             controller: quantityField,

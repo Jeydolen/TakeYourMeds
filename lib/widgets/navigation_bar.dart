@@ -1,8 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NavigationBar extends StatefulWidget {
-  const NavigationBar({Key? key, required this.onClick}) : super(key: key);
+  const NavigationBar({super.key, required this.onClick});
   final Function onClick;
 
   @override
@@ -37,12 +37,10 @@ class NavigationBarState extends State<NavigationBar> {
           icon: const Icon(Icons.preview),
           label: "summary".tr(),
         ),
-        /*
         BottomNavigationBarItem(
           icon: const Icon(Icons.alarm),
           label: "reminders".tr(),
         ),
-        */
         BottomNavigationBarItem(
           icon: const Icon(Icons.miscellaneous_services),
           label: "other".tr(),

@@ -1,30 +1,85 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility that Flutter provides. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+// Basic smoke test for the export dialog (the main UI entry point that does
+// not require a database or plugin setup to build).
+import 'package:easy_localization/easy_localization.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:take_your_meds/main.dart';
+import 'package:take_your_meds/common/enums/supported_formats.dart';
+import 'package:take_your_meds/widgets/cancel_button.dart';
+import 'package:take_your_meds/widgets/export_dialog.dart';
+
+/// In-memory translations for the test environment: rootBundle assets are
+/// not available in widget tests, and these fixtures mirror the few keys
+/// used by [ExportDialog] (from assets/translations/en.json).
+class _FixtureAssetLoader extends AssetLoader {
+  const _FixtureAssetLoader();
+
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
+    return const <String, dynamic>{
+      'export_summary': 'Export summary',
+      'select_format':
+          'Please, select a format to {} your data otherwise press cancel.',
+      'summary_contains_mood': 'Add mood to summary',
+      'cancel': 'Cancel',
+      'share': 'share',
+      'export': 'export',
+    };
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const Main());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() {
+    // EasyLocalization persists the chosen locale through shared_preferences.
+    SharedPreferences.setMockInitialValues({});
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('ExportDialog renders title, cancel and format buttons', (
+    WidgetTester tester,
+  ) async {
+    await EasyLocalization.ensureInitialized();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('fr'), Locale('en')],
+        path: 'assets/translations',
+        assetLoader: const _FixtureAssetLoader(),
+        // The delegate (which loads the translations) is only requested when
+        // wired into MaterialApp.
+        child: Builder(
+          builder: (context) => MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            home: ExportDialog(doShare: false, changeMoodExport: () {}),
+          ),
+        ),
+      ),
+    );
+    // Let the asynchronous translations load.
+    await tester.pumpAndSettle();
+
+    // Localized title.
+    expect(find.text('Export summary'), findsOneWidget);
+
+    // Interpolated content ("export" since doShare is false).
+    expect(
+      find.text(
+        'Please, select a format to export your data otherwise press cancel.',
+      ),
+      findsOneWidget,
+    );
+
+    // One cancel button...
+    expect(find.byType(CancelButton), findsOneWidget);
+
+    // ...and one button per export format.
+    expect(
+      find.byType(ElevatedButton),
+      findsNWidgets(SupportedFormats.values.length),
+    );
   });
 }

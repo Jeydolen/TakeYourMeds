@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/widgets/reminder_list.dart';
 
 class RemindersPage extends StatefulWidget {
-  const RemindersPage({Key? key}) : super(key: key);
+  const RemindersPage({super.key});
 
   @override
   State<StatefulWidget> createState() => RemindersPageState();

@@ -1,46 +1,52 @@
 import 'dart:developer';
 
-import 'package:flutter/material.dart' hide NavigationBar, Notification;
+import 'package:material_ui/material_ui.dart' hide NavigationBar, Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/main.dart';
-import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/notification.dart';
 import 'package:take_your_meds/common/notification_handler.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/pages/home.dart';
 import 'package:take_your_meds/pages/misc.dart';
-//import 'package:take_your_meds/pages/reminders.dart';
+import 'package:take_your_meds/pages/reminders.dart';
 
 import 'package:take_your_meds/pages/summary.dart';
 import 'package:take_your_meds/widgets/navigation_bar.dart';
 
 class App extends StatefulWidget {
-  const App({Key? key}) : super(key: key);
+  const App({super.key});
 
   @override
   State<App> createState() => _AppState();
 
-  static Future<bool> sheduleReminder(reminder) async {
+  /// Schedules [reminder] as a local notification, using the medication name
+  /// in the notification body when one is attached. Disabled reminders are
+  /// never scheduled — callers that disable a reminder must cancel its alarms
+  /// through [NotificationHandler.cancelReminder] instead. Returns whether a
+  /// schedule was actually created (false for disabled or already-tracked
+  /// reminders, true otherwise).
+  static Future<bool> scheduleReminder(Reminder reminder) async {
     log("scheduling new reminder");
-    String? timeString = reminder["time"];
-    DateTime time =
-        timeString != null ? DateTime.parse(timeString) : DateTime.now();
+
+    if (!reminder.enabled) {
+      return false;
+    }
 
     String? medName;
-    if (reminder["med_uid"] != null) {
-      List<dynamic> medsJson = await Utils.fetchMeds();
-      dynamic med = medsJson.firstWhere(
-        (med) => med["uid"] == reminder["med_uid"],
-        orElse: () => null,
-      );
+    if (reminder.medUid != null) {
+      Medication? med = await MedRepository.byUid(reminder.medUid!);
 
       if (med != null) {
-        medName = "${med["name"]} ${med["dose"]} x ${med["unit"]}";
+        medName = "${med.name} ${med.dose} x ${med.unit.string}";
       }
     }
+
+    final int reminderId = reminder.id ?? -1;
 
     String title = "med_reminder".tr();
     String body = "reminder_take".tr(args: [medName ??= "medication".tr()]);
@@ -50,38 +56,64 @@ class App extends StatefulWidget {
     }
 
     // Includes false and null
-    if (reminder["recurrent"] != true) {
+    if (!reminder.recurrent) {
       Notification notification = Notification(
         title,
         body,
-        time: time,
-        payload: reminder["med_uid"],
+        time: reminder.time,
+        payload: reminder.medUid,
       );
-      NotificationHandler.showNotification(notification);
-      return false;
+      return NotificationHandler.showNotification(
+        notification,
+        reminderId: reminderId,
+      );
     }
 
-    List<Day> days = [];
-
-    // Construct day array
-    Map<String, dynamic> reminderDays = reminder["days"];
-
-    for (MapEntry entryDay in reminderDays.entries) {
-      if (entryDay.value == true) {
-        days.add(Day.fromString(entryDay.key)!);
-      }
-    }
-
+    // Legacy rows occasionally carry day keys that no longer exist in the
+    // enum; drop them instead of crashing a startup restore on them. If every
+    // key is unknown the notification ends up with no active days and the
+    // handler logs that nothing was scheduled.
     Notification notification = Notification(
       title,
       body,
-      time: time,
-      days: days,
-      payload: reminder["med_uid"],
+      time: reminder.time,
+      days: reminder.days.map(Day.fromString).nonNulls.toList(),
+      payload: reminder.medUid,
     );
 
-    NotificationHandler.showPeriodicNotification(notification);
-    return true;
+    return NotificationHandler.showPeriodic(
+      notification,
+      reminderId: reminderId,
+    );
+  }
+
+  /// Re-schedules every enabled reminder (one-shot or recurrent) and cancels
+  /// the ones that were disabled. Called at startup after the notifications
+  /// plugin is initialized; kept in sync with the reminders table only. A
+  /// per-reminder failure is logged instead of aborting the whole restore, so
+  /// one broken alarm cannot take down the rest.
+  static Future<void> restoreScheduledReminders() async {
+    log("restoring scheduled reminders");
+
+    try {
+      await NotificationHandler.cancelAllNotifications();
+
+      for (Reminder reminder in await ReminderRepository.getAll()) {
+        if (!reminder.enabled) {
+          // Disabled alarms are simply not scheduled: cancelAll above has
+          // already dropped any previously delivered notification.
+          continue;
+        }
+
+        try {
+          await scheduleReminder(reminder);
+        } catch (error) {
+          log("failed to restore reminder ${reminder.id}: $error");
+        }
+      }
+    } catch (error) {
+      log("failed to restore scheduled reminders: $error");
+    }
   }
 }
 
@@ -90,8 +122,7 @@ class _AppState extends State<App> {
   static final List<Widget> _pages = [
     const HomePage(),
     const SummaryPage(),
-    // TODO: Fix this shit
-    //const RemindersPage(),
+    const RemindersPage(),
     const MiscPage(),
   ];
 
@@ -99,38 +130,6 @@ class _AppState extends State<App> {
     setState(() {
       selectedId = index;
     });
-  }
-
-  void checkIfStartedFromNotification() async {
-    var details = await flnp.getNotificationAppLaunchDetails();
-    if (details != null && details.didNotificationLaunchApp) {
-      onSelectNotification(details.notificationResponse?.payload);
-    }
-  }
-
-  Future<void> getAlarms() async {
-    log("getting alarms");
-    List reminders = await Utils.fetchReminders();
-
-    await NotificationHandler.cancelAllNotifications();
-
-    for (var reminder in reminders) {
-      if (reminder["enabled"] != true) {
-        // If alarm is disabled, check if alarm exist and delete it if thats the case
-        // Easy solution might be to do
-        // flnp.cancelAll(); and then creating reminders
-        continue;
-      }
-
-      await App.sheduleReminder(reminder);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-
-    checkIfStartedFromNotification();
   }
 
   @override

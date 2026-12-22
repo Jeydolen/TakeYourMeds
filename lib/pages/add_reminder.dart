@@ -1,17 +1,17 @@
-import 'dart:convert';
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
-import 'package:take_your_meds/common/utils.dart';
-import 'package:take_your_meds/common/database.dart';
+import 'package:take_your_meds/app.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
 class AddReminderPage extends StatefulWidget {
-  const AddReminderPage({Key? key}) : super(key: key);
+  const AddReminderPage({super.key});
 
   @override
   State<StatefulWidget> createState() => AddReminderPageState();
@@ -20,7 +20,6 @@ class AddReminderPage extends StatefulWidget {
 class AddReminderPageState extends State<AddReminderPage> {
   Widget dropdown = const CircularProgressIndicator();
   DateTime now = DateTime.now();
-  List<dynamic>? reminders;
   String currMed = 'none';
   bool recurrent = false;
   Map<String, bool> days = {
@@ -37,45 +36,26 @@ class AddReminderPageState extends State<AddReminderPage> {
   void initState() {
     super.initState();
 
-    fetchReminders();
     // Load dropdown
     generateDropDown();
   }
 
-  void saveData() async {
-    Map<String, dynamic> obj = {
-      "enabled": true,
-      "recurrent": recurrent,
-      "time": now.toIso8601String(),
-    };
+  Future<void> saveData() async {
+    final Reminder reminder = Reminder.fromSelection(
+      enabled: true,
+      recurrent: recurrent,
+      time: now,
+      selectedDays: days,
+      medUid: currMed != 'none' ? currMed : null,
+    );
 
-    if (recurrent) {
-      obj["days"] = days;
-    }
-
-    if (days.values.every((t) => t == true)) {
-      obj["all_days"] = true;
-    }
-
-    if (currMed != 'none') {
-      obj['med_uid'] = currMed;
-    }
-
-    if (reminders == null) {
-      await fetchReminders();
-    }
-    reminders!.add(obj);
-
-    // SQLite does not support hash so converting to String
-    obj["days"] = jsonEncode(obj["days"]);
-
-    // SQLite does not support BOOLEAN so casting to Int
-    obj["enabled"] = obj["enabled"] ? 1 : 0;
-    obj["recurrent"] = obj["recurrent"] ? 1 : 0;
-    DatabaseHandler().insert("reminders", obj);
+    // Persist first so the reminder has a primary key, then schedule its
+    // notification (a saved-but-unscheduled alarm used to silently never fire).
+    final Reminder inserted = await ReminderRepository.insert(reminder);
+    await App.scheduleReminder(inserted);
 
     if (mounted) {
-      Navigator.pop(context, obj);
+      Navigator.pop(context, inserted);
     }
   }
 
@@ -110,48 +90,33 @@ class AddReminderPageState extends State<AddReminderPage> {
     );
   }
 
-  void changeMed(dynamic val) {
+  void changeMed(String? val) {
     setState(() {
-      currMed = val;
+      currMed = val!;
     });
   }
 
-  void generateDropDown() async {
-    List<dynamic> meds = await Utils.fetchMeds();
+  Future<void> generateDropDown() async {
+    List<Medication> medications = await MedRepository.getAll();
 
-    List<Medication> medications = [];
-    for (var element in meds) {
-      medications.add(
-        Medication(
-          element["name"],
-          element["dose"],
-          element["unit"],
-          element["notes"],
-          element["uid"],
-        ),
-      );
-    }
-
-    List<DropdownMenuItem> dropDownMeds = generateDropdownItems(medications);
+    List<DropdownMenuItem<String>> dropDownMeds =
+        generateDropdownItems(medications);
 
     // Adding default value
     dropDownMeds.add(
       DropdownMenuItem<String>(value: 'none', child: const Text("none").tr()),
     );
 
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
-      dropdown = DropdownButtonFormField<dynamic>(
-        value: currMed,
+      dropdown = DropdownButtonFormField<String>(
+        initialValue: currMed,
         onChanged: changeMed,
         items: dropDownMeds,
       );
-    });
-  }
-
-  Future<void> fetchReminders() async {
-    List<dynamic> reminders = await Utils.fetchReminders();
-    setState(() {
-      this.reminders = reminders;
     });
   }
 

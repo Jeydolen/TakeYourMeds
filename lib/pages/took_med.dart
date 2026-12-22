@@ -1,17 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/meds_list.dart';
 
 class TookMedPage extends StatefulWidget {
-  const TookMedPage({Key? key}) : super(key: key);
+  const TookMedPage({super.key});
 
   @override
   State<StatefulWidget> createState() => TookMedPageState();
 }
 
 class TookMedPageState extends State<TookMedPage> {
-  List<dynamic>? meds;
+  List<Medication>? meds;
 
   @override
   void initState() {
@@ -19,11 +20,15 @@ class TookMedPageState extends State<TookMedPage> {
     getMeds();
   }
 
-  void getMeds() async {
-    List meds = await Utils.fetchMeds();
+  Future<void> getMeds() async {
+    final fetched = await MedRepository.getAll();
+
+    if (!mounted) {
+      return;
+    }
 
     setState(() {
-      this.meds = meds;
+      meds = fetched;
     });
   }
 
@@ -33,6 +38,6 @@ class TookMedPageState extends State<TookMedPage> {
       return const CircularProgressIndicator();
     }
 
-    return MedsList(json: meds ?? []);
+    return MedsList(medications: meds ?? []);
   }
 }
