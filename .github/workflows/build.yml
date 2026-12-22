@@ -40,9 +40,10 @@ jobs:
           java-version: '17'
 
       - name: Set up Flutter (stable channel)
-        uses: subosic/flutter-action@v2
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       # The repository intentionally does not commit the Gradle wrapper
       # binaries, so regenerate them on demand when they are missing. This
@@ -105,9 +106,10 @@ jobs:
 
       # windows-latest ships with the MSVC build tools required by the plugins.
       - name: Set up Flutter (stable channel)
-        uses: subosic/flutter-action@v2
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Build Windows release
         shell: bash
@@ -141,9 +143,10 @@ jobs:
             clang cmake ninja-build pkg-config libgtk-3-dev meson
 
       - name: Set up Flutter (stable channel)
-        uses: subosic/flutter-action@v2
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Cache Pub dependencies
         uses: actions/cache@v4
