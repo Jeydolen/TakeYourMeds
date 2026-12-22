@@ -1,10 +1,10 @@
+import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:table_calendar/table_calendar.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
-import 'package:take_your_meds/common/legacy_material_scope.dart';
+import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/pages/summary_presentation.dart';
 
@@ -27,12 +27,10 @@ class SummaryCalendar extends StatefulWidget {
 class SummaryCalendarState extends State<SummaryCalendar> {
   DateTime? _selectedDay;
   DateTime _focusedDay = DateTime.now();
-  CalendarFormat _calendarFormat = CalendarFormat.month;
+  CalendarView _calendarView = CalendarView.month;
 
   late List<MedEvent> medEvents;
   late final ValueNotifier<List<MedEvent>> _selectedEvents;
-
-  final RangeSelectionMode _rangeSelectionMode = RangeSelectionMode.toggledOff;
 
   List<MedEvent> _getEventsForDay(DateTime day) {
     List<MedEvent> eventsForDay = [];
@@ -46,16 +44,27 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     return eventsForDay;
   }
 
-  void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
-    if (!isSameDay(_selectedDay, selectedDay)) {
+  /// Number of week rows [month] occupies in a Monday-first grid, including
+  /// the days of neighboring months shown around it.
+  int _weeksInMonth(DateTime month) {
+    final first = DateTime(month.year, month.month);
+    // Leading cells before the first Monday column (Dart weekday: Mon = 1).
+    final offset = (first.weekday - DateTime.monday + 7) % 7;
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    return ((offset + daysInMonth) / DateTime.daysPerWeek).ceil();
+  }
+
+  void _onDateSelected(DateTime selectedDay, List<MedEvent> events) {
+    final DateTime? previous = _selectedDay;
+    if (previous == null || !isSameDay(previous, selectedDay)) {
       setState(() {
         _selectedDay = selectedDay;
         _focusedDay = selectedDay;
       });
 
-      List<MedEvent> events = _getEventsForDay(selectedDay);
-      events.sort(((b, a) => a.datetime.compareTo(b.datetime)));
-      _selectedEvents.value = events;
+      List<MedEvent> sorted = [...events];
+      sorted.sort(((b, a) => a.datetime.compareTo(b.datetime)));
+      _selectedEvents.value = sorted;
     }
   }
 
@@ -150,59 +159,82 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     super.dispose();
   }
 
+  void _toggleView() {
+    setState(() {
+      _calendarView = _calendarView == CalendarView.month
+          ? CalendarView.week
+          : CalendarView.month;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Column(
       children: [
         Container(
           color: Theme.of(context).canvasColor,
-          // table_calendar still renders on legacy flutter/material; its
-          // InkWell header buttons require a legacy-typed Material ancestor.
-          child: LegacyMaterialScope(
-            child: TableCalendar(
-              startingDayOfWeek: StartingDayOfWeek.monday,
-              availableCalendarFormats: {
-                CalendarFormat.month: "month".tr(),
-                CalendarFormat.twoWeeks: "two_weeks".tr(),
-                CalendarFormat.week: "week".tr(),
-              },
-              firstDay: DateTime.utc(2010, 12, 1),
-              lastDay: DateTime.utc(2030, 12, 1),
-              focusedDay: _focusedDay,
-              currentDay: DateTime.now(),
-              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              onDaySelected: _onDaySelected,
-              calendarFormat: _calendarFormat,
-              rangeSelectionMode: _rangeSelectionMode,
-              onFormatChanged: (format) {
-                setState(() {
-                  _calendarFormat = format;
-                });
-              },
-              calendarStyle: CalendarStyle(
-                markersMaxCount: 5,
-                todayDecoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                selectedDecoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  shape: BoxShape.circle,
-                ),
-                markerDecoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  shape: BoxShape.circle,
-                ),
-                todayTextStyle: const TextStyle(),
-                outsideTextStyle: const TextStyle(),
-                weekendTextStyle: const TextStyle(),
-              ),
-              daysOfWeekStyle: const DaysOfWeekStyle(
-                weekdayStyle: TextStyle(),
-                weekendStyle: TextStyle(),
-              ),
-              eventLoader: (day) => _getEventsForDay(day),
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Days are square cells one seventh of the width wide; the
+              // calendar needs a bounded height, so budget the month header,
+              // weekday row and all week rows ourselves.
+              final cellSize = constraints.maxWidth / DateTime.daysPerWeek;
+              final rowCount = _calendarView == CalendarView.month
+                  ? _weeksInMonth(_focusedDay)
+                  : 1;
+              const double chromeHeight = 96;
+              final calendarHeight = chromeHeight + rowCount * cellSize;
+
+              return Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _toggleView,
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.primary,
+                      ),
+                      child: Text(
+                        (_calendarView == CalendarView.month
+                                ? "week"
+                                : "month")
+                            .tr(),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    height: calendarHeight,
+                    child: CalendarCarousel<MedEvent>(
+                      view: _calendarView,
+                      selectedDate: _selectedDay,
+                      focusedDate: _focusedDay,
+                      firstDayOfWeek: CalendarWeekday.monday,
+                      firstDate: DateTime.utc(2010, 12, 1),
+                      lastDate: DateTime.utc(2030, 12, 1),
+                      onDateSelected: _onDateSelected,
+                      onPageChanged: (date) {
+                        setState(() {
+                          _focusedDay = date;
+                        });
+                      },
+                      eventsForDate: (day) => _getEventsForDay(day),
+                      theme: CalendarCarouselThemeData(
+                        today: CalendarDayStyle(
+                          backgroundColor: colors.primaryContainer,
+                        ),
+                        marker: CalendarMarkerStyle(
+                          color: colors.onSurface,
+                          selectedColor: colors.onSurface,
+                          maxVisible: 5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
         SizedBox(
@@ -229,12 +261,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                       vertical: 4,
                       horizontal: 12,
                     ),
-                    // child: Theme(
-                    //   data: ThemeData(
-                    //     highlightColor: const Color(
-                    //       0xFFFF0000,
-                    //     ).withValues(alpha: .5),
-                    //   ),
                     child: ListTile(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -252,7 +278,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                           Text(event.time),
                         ],
                       ),
-                      // ),
                     ),
                   ),
                 );

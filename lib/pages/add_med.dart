@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+// Only [ColorPicker] is used here; hiding the rest of the library keeps its
+// String extensions (e.g. `capitalize`) from clashing with the project's.
+import 'package:flex_color_picker/flex_color_picker.dart' show ColorPicker;
 
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
-import 'package:take_your_meds/common/legacy_material_scope.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
 class AddMedPage extends StatefulWidget {
@@ -59,18 +60,13 @@ class AddMedPageState extends State<AddMedPage> {
       builder: (BuildContext context) {
         return AlertDialog(
           content: SingleChildScrollView(
-            // flutter_colorpicker still renders on legacy flutter/material;
-            // its swatch InkWell requires a legacy-typed Material ancestor.
-            child: LegacyMaterialScope(
-              child: ColorPicker(
-                enableAlpha: false,
-                pickerColor: color ?? Theme.of(context).canvasColor,
-                onColorChanged: (Color color) {
-                  setState(() {
-                    this.color = color;
-                  });
-                },
-              ),
+            child: ColorPicker(
+              color: color ?? Theme.of(context).canvasColor,
+              onColorChanged: (Color color) {
+                setState(() {
+                  this.color = color;
+                });
+              },
             ),
           ),
           actions: [
