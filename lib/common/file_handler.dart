@@ -11,27 +11,30 @@ class FileHandler {
 
   static Future<File> writeContent(String fileName, String textContent) async {
     final File file = File(join(await localPath, fileName));
-    return file.writeAsString(textContent);
+    return saveToPath(file.path, textContent);
   }
 
   static Future<File> saveToPath(String fullPath, String content) async {
-    return File(fullPath).create().then((file) => file.writeAsString(content));
-    // return;
+    final File file = File(fullPath);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content, flush: true);
+    return file;
   }
 
   static Future<String?> readContent(String fileName) async {
     try {
       final File file = File(join(await localPath, fileName));
-      // Read the file
-      return file.readAsStringSync();
+      return await file.readAsString();
     } catch (e) {
       // If there is an error reading, return null
       return null;
     }
   }
 
-  static void removeDocument(String fileName) async {
+  static Future<void> removeDocument(String fileName) async {
     final File file = File(join(await localPath, fileName));
-    file.delete();
+    if (await file.exists()) {
+      await file.delete();
+    }
   }
 }
