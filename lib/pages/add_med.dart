@@ -137,56 +137,107 @@ class AddMedPageState extends State<AddMedPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color previewColor =
-        color ?? theme.colorScheme.surfaceContainerHighest;
-    final Color previewForeground =
-        ThemeData.estimateBrightnessForColor(previewColor) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    final ColorScheme colors = theme.colorScheme;
+    final Color previewColor = color ?? colors.surfaceContainerHighest;
+    final String colorLabel = color == null
+        ? "default_color".tr()
+        : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
 
     return Scaffold(
       appBar: AppBar(title: Text("add_med".tr())),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                ...genFormFields(),
-                const SizedBox(height: 20),
-                Row(
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Form(
+                key: _formKey,
+                child: Column(
                   children: [
-                    Expanded(
-                      child: Text(
-                        "color".tr(),
-                        style: theme.textTheme.bodyLarge,
+                    ...genFormFields(),
+                    const SizedBox(height: 20),
+                    Tooltip(
+                      message: "choose_color".tr(),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.onSurface,
+                            backgroundColor: colors.surfaceContainerHighest,
+                            side: BorderSide(color: colors.outline),
+                            minimumSize: const Size(64, 56),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            alignment: Alignment.centerLeft,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: changeColor,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: previewColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: colors.outline),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      "color".tr(),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    Text(
+                                      colorLabel,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: colors.onSurface,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.palette_outlined,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: previewColor,
-                        foregroundColor: previewForeground,
-                        minimumSize: const Size(56, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate()) {
+                            _formKey.currentState!.save();
+                            saveData();
+                          }
+                        },
+                        icon: const Icon(Icons.check),
+                        label: Text("submit".tr()),
                       ),
-                      onPressed: changeColor,
-                      child: const Icon(Icons.palette_outlined),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      _formKey.currentState!.save();
-                      saveData();
-                    }
-                  },
-                  icon: const Icon(Icons.check),
-                  label: Text("submit".tr()),
-                ),
-              ],
+              ),
             ),
           ),
         ],
