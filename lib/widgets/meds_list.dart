@@ -245,19 +245,39 @@ class MedsListState extends State<MedsList> {
       ),
       body: json.isEmpty
           ? emptyList()
-          : ReorderableListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              onReorderItem: reorderList,
-              // On desktop platforms the library would otherwise stack its
-              // own default drag handle over the trailing edge of every
-              // row, covering the delete button in edit mode. Drag handles
-              // are now built explicitly by generateElements instead, so no
-              // widget overlaps the row buttons.
-              buildDefaultDragHandles: false,
-              children: generateElements(
-                json,
-                edit ? removeMedDialog : showMed,
-              ),
+          : Column(
+              children: [
+                Expanded(
+                  child: ReorderableListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    onReorderItem: reorderList,
+                    // On desktop platforms the library would otherwise stack
+                    // its own default drag handle over the trailing edge of
+                    // every row, covering the delete button in edit mode. Drag
+                    // handles are now built explicitly by generateElements,
+                    // so no widget overlaps the row buttons.
+                    buildDefaultDragHandles: false,
+                    children: generateElements(
+                      json,
+                      edit ? removeMedDialog : showMed,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: addMed,
+                        icon: const Icon(Icons.add),
+                        label: Text("add_med".tr()),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }
