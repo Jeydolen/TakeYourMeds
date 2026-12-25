@@ -168,14 +168,6 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     super.dispose();
   }
 
-  void _toggleView() {
-    setState(() {
-      _calendarView = _calendarView == CalendarView.month
-          ? CalendarView.week
-          : CalendarView.month;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -207,16 +199,26 @@ class SummaryCalendarState extends State<SummaryCalendar> {
 
                 return Column(
                   children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _toggleView,
-                        child: Text(
-                          (_calendarView == CalendarView.month
-                                  ? "week"
-                                  : "month")
-                              .tr(),
-                        ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<CalendarView>(
+                        showSelectedIcon: false,
+                        segments: <ButtonSegment<CalendarView>>[
+                          ButtonSegment<CalendarView>(
+                            value: CalendarView.month,
+                            label: Text("month".tr()),
+                          ),
+                          ButtonSegment<CalendarView>(
+                            value: CalendarView.week,
+                            label: Text("week".tr()),
+                          ),
+                        ],
+                        selected: <CalendarView>{_calendarView},
+                        onSelectionChanged: (Set<CalendarView> selection) {
+                          setState(() {
+                            _calendarView = selection.first;
+                          });
+                        },
                       ),
                     ),
                     SizedBox(
