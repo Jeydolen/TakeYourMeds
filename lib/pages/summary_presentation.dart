@@ -42,6 +42,7 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
           ? Text("one_med_length".tr())
           : DropdownButtonFormField<String>(
               initialValue: event.uid,
+              isExpanded: true,
               onChanged: (value) => editEvent(value),
               items: a,
             );

@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/widgets/medication_color_drop.dart';
 
 enum SortOrder {
   meds,
@@ -60,7 +61,7 @@ class EventListState extends State<EventList> {
           child: ListTile(
             onTap: () => showEvent(event),
             onLongPress: () => deleteEvent(event),
-            leading: const Icon(Icons.medication_outlined),
+            leading: MedicationColorDrop(color: eventMed.color),
             title: Text(eventMed.name),
             subtitle: Text(
               '${event.quantity}x ${eventMed.dose} ${eventMed.unit}',

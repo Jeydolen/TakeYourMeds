@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/widgets/medication_color_drop.dart';
 
 /// The events registered for the day selected in [SummaryCalendar], as
 /// tappable rows. Only that day's events are handed to this widget: no other
@@ -37,7 +38,7 @@ class DayEventsList extends StatelessWidget {
             child: ListTile(
               onTap: () => onShowEvent(event),
               onLongPress: () => onRemoveEvent(event),
-              leading: const Icon(Icons.medication_outlined),
+              leading: MedicationColorDrop(color: event.medication.color),
               title: Text(event.medication.name),
               subtitle: Text(
                 '${event.quantity}x ${event.medication.dose} '
