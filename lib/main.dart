@@ -13,6 +13,7 @@ import 'package:take_your_meds/data/app_database.dart';
 import 'package:take_your_meds/app.dart';
 
 import 'package:take_your_meds/common/notification_handler.dart';
+import 'package:take_your_meds/common/route_observer.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/common/theme/dark_theme.dart';
 
@@ -84,9 +85,9 @@ void _openAlarmPage(dynamic payload) {
     return;
   }
 
-  Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => Alarm(payload: payload)),
-  );
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => Alarm(payload: payload)));
 }
 
 /// Notification taps that arrive while the app is alive land here (registered
@@ -132,8 +133,9 @@ Future<void> main() async {
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android) {
     try {
-      launchAction = await AwesomeNotifications()
-          .getInitialNotificationAction(removeFromActionEvents: true);
+      launchAction = await AwesomeNotifications().getInitialNotificationAction(
+        removeFromActionEvents: true,
+      );
     } catch (error) {
       log('Failed to read initial notification action: $error');
     }
@@ -192,6 +194,7 @@ class Main extends StatelessWidget {
       locale: context.locale,
       theme: theme,
       darkTheme: darkTheme,
+      navigatorObservers: <NavigatorObserver>[appRouteObserver],
       initialRoute: '/',
       routes: {
         '/': (_) => const App(),

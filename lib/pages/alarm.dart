@@ -67,8 +67,6 @@ class AlarmState extends State<Alarm> {
     await EventRepository.insert(event);
 
     if (mounted) {
-      // Known bug: When Navigator.pop() is called main page is not updated
-      // TODO: Fix
       leavePage();
     }
   }
