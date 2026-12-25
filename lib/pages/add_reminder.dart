@@ -97,7 +97,7 @@ class AddReminderPageState extends State<AddReminderPage> {
     setState(() {
       dropdown = DropdownButtonFormField<String>(
         isExpanded: true,
-        decoration: InputDecoration(labelText: "medication".tr()),
+        decoration: InputDecoration(labelText: "medication".tr().capitalize()),
         initialValue: currMed,
         onChanged: changeMed,
         items: dropDownMeds,
