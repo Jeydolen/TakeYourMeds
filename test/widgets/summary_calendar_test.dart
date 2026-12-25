@@ -79,4 +79,29 @@ void main() {
       });
     },
   );
+
+  testWidgets(
+    'switching month and week repeatedly does not move the calendar',
+    (WidgetTester tester) async {
+      await _pumpCalendar(tester);
+
+      final String monthLabel = DateFormat.yMMM('en').format(DateTime.now());
+      expect(find.text(monthLabel), findsOneWidget);
+
+      for (int i = 0; i < 3; i++) {
+        await tester.tap(find.text('Week'));
+        await tester.pumpAndSettle();
+        expect(_segmentedButton(tester).selected, <CalendarView>{
+          CalendarView.week,
+        });
+
+        await tester.tap(find.text('Month'));
+        await tester.pumpAndSettle();
+        expect(_segmentedButton(tester).selected, <CalendarView>{
+          CalendarView.month,
+        });
+        expect(find.text(monthLabel), findsOneWidget);
+      }
+    },
+  );
 }

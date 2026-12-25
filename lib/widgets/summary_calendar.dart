@@ -63,6 +63,40 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     return ((offset + daysInMonth) / DateTime.daysPerWeek).ceil();
   }
 
+  void _onPageChanged(DateTime pageAnchor) {
+    final DateTime focused = DateTime(
+      _focusedDay.year,
+      _focusedDay.month,
+      _focusedDay.day,
+    );
+    final DateTime start = DateTime(
+      pageAnchor.year,
+      pageAnchor.month,
+      pageAnchor.day,
+    );
+
+    // Switching between month and week view reconfigures the calendar from
+    // [_focusedDay] and then reports the anchor of the page it resolved. That
+    // anchor (first of month / start of week) can be earlier than
+    // [_focusedDay]; storing it makes the next view switch start from the
+    // boundary date and drift backwards. Ignore page reports that already
+    // contain the focused date and only follow real page navigation.
+    final bool focusedOnPage = _calendarView == CalendarView.month
+        ? focused.year == start.year && focused.month == start.month
+        : !focused.isBefore(start) &&
+              focused.isBefore(
+                DateTime(start.year, start.month, start.day + 7),
+              );
+
+    if (focusedOnPage) {
+      return;
+    }
+
+    setState(() {
+      _focusedDay = start;
+    });
+  }
+
   void _onDateSelected(DateTime selectedDay, List<MedEvent> events) {
     final DateTime? previous = _selectedDay;
     if (previous == null || !isSameDay(previous, selectedDay)) {
@@ -228,11 +262,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                         selectedDate: _selectedDay,
                         focusedDate: _focusedDay,
                         onDateSelected: _onDateSelected,
-                        onPageChanged: (date) {
-                          setState(() {
-                            _focusedDay = date;
-                          });
-                        },
+                        onPageChanged: _onPageChanged,
                         eventsForDate: (day) => _getEventsForDay(day),
                         theme: CalendarCarouselThemeData(
                           day: CalendarDayStyle(
