@@ -25,7 +25,13 @@ class _FixtureAssetLoader extends AssetLoader {
       'del_med_title': 'Delete {}?',
       'del_med': 'Are you sure you want to delete this medication?',
       'cancel': 'Cancel',
+      'edit': 'Edit',
+      'add_med': 'Add medication',
       'delete': 'Delete',
+      'add_favorite': 'Add to favorites',
+      'remove_favorite': 'Remove from favorites',
+      'remove_medication': 'Delete medication',
+      'reorder_medication': 'Drag to reorder',
       'del_favorite_title': 'Remove favorite?',
       'del_favorite': 'Remove {} from your favorites?',
       // The unit of every fake medication used below.
@@ -35,21 +41,8 @@ class _FixtureAssetLoader extends AssetLoader {
 }
 
 final List<Medication> _meds = <Medication>[
-  Medication(
-    'Med A',
-    500,
-    Unit.mg,
-    '/',
-    'uid-1',
-  ),
-  Medication(
-    'Med B',
-    250,
-    Unit.mg,
-    '/',
-    'uid-2',
-    favorite: true,
-  ),
+  Medication('Med A', 500, Unit.mg, '/', 'uid-1'),
+  Medication('Med B', 250, Unit.mg, '/', 'uid-2', favorite: true),
 ];
 
 Future<void> _pumpMedsList(WidgetTester tester) async {
@@ -88,6 +81,29 @@ void main() {
     // One drag handle icon per medication row: the app draws them itself and
     // no library default handle must be stacked on top of the buttons.
     expect(find.byIcon(Icons.drag_handle), findsNWidgets(_meds.length));
+  });
+
+  testWidgets('shows an add medication shortcut below the list', (
+    WidgetTester tester,
+  ) async {
+    await _pumpMedsList(tester);
+
+    expect(find.widgetWithText(FilledButton, 'Add medication'), findsOneWidget);
+  });
+
+  testWidgets('icon actions expose accessible tooltips', (
+    WidgetTester tester,
+  ) async {
+    await _pumpMedsList(tester);
+
+    expect(find.byTooltip('Add to favorites'), findsOneWidget);
+    expect(find.byTooltip('Remove from favorites'), findsOneWidget);
+    expect(find.byTooltip('Drag to reorder'), findsNWidgets(_meds.length));
+
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Delete medication'), findsNWidgets(_meds.length));
   });
 
   testWidgets('edit mode shows a delete button that is not overlapped', (

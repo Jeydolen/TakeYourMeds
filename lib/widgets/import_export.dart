@@ -86,12 +86,15 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        //TextButton(onPressed: import, child: const Text("import").tr()),
-        TextButton(onPressed: export, child: const Text("export_data").tr()),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          //TextButton(onPressed: import, child: const Text("import").tr()),
+          TextButton(onPressed: export, child: Text("export_data".tr())),
+        ],
+      ),
     );
   }
 }

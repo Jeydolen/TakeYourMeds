@@ -1,16 +1,10 @@
-import 'package:material_ui/material_ui.dart';
-
 enum Mood {
-  none(string: "none", value: 999, moodColor: Colors.white),
-  good(string: "good", value: 1, moodColor: Colors.green),
-  meh(string: "meh", value: 0, moodColor: Colors.orange),
-  bad(string: "bad", value: -1, moodColor: Colors.red);
+  none(string: "none", value: 999),
+  good(string: "good", value: 1),
+  meh(string: "meh", value: 0),
+  bad(string: "bad", value: -1);
 
-  const Mood({
-    required this.string,
-    required this.value,
-    required this.moodColor,
-  });
+  const Mood({required this.string, required this.value});
 
   static String? getStringFromValue(int value) {
     Mood mood = Mood.fromValue(value);
@@ -33,5 +27,4 @@ enum Mood {
 
   final String string;
   final int value;
-  final Color moodColor;
 }

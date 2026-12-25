@@ -16,8 +16,9 @@ class Alarm extends StatefulWidget {
 }
 
 class AlarmState extends State<Alarm> {
-  final TextEditingController reasonField =
-      TextEditingController(text: "reminder".tr());
+  final TextEditingController reasonField = TextEditingController(
+    text: "reminder".tr(),
+  );
   final TextEditingController quantityField = TextEditingController(text: "1");
   Medication? med;
   bool _validateNumber = false;
@@ -57,7 +58,12 @@ class AlarmState extends State<Alarm> {
       return;
     }
 
-    final MedEvent event = MedEvent(med!, quantity, DateTime.now(), reasonField.text);
+    final MedEvent event = MedEvent(
+      med!,
+      quantity,
+      DateTime.now(),
+      reasonField.text,
+    );
     await EventRepository.insert(event);
 
     if (mounted) {
@@ -86,74 +92,63 @@ class AlarmState extends State<Alarm> {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final TextTheme textTheme = theme.textTheme;
     String title = "med_reminder".tr();
     List<Widget> rows = [
-      const SizedBox(height: 20),
-      const Text(
-        "reminder_take",
-        style: TextStyle(fontSize: 20),
-      ).tr(args: ["medication".tr()]),
-      const SizedBox(height: 20),
-      ElevatedButton(
-        onPressed: leavePage,
-        child: const Text("i_understand").tr(),
+      const SizedBox(height: 8),
+      Text(
+        "reminder_take".tr(args: ["medication".tr()]),
+        style: textTheme.titleMedium,
       ),
+      const SizedBox(height: 24),
+      FilledButton(onPressed: leavePage, child: Text("i_understand".tr())),
     ];
 
     if (med != null) {
       title = med!.name;
       rows = [
-        const SizedBox(height: 20),
-        const Text("med_name").tr(args: [med!.name]),
-        const SizedBox(height: 20),
-        const Text("med_dosage").tr(args: [
-          "${med!.dose}",
-          tr(med!.unit.string),
-        ]),
-        const SizedBox(height: 20),
-        const Text("med_notes").tr(args: [
-          (med!.notes.isEmpty) ? "/" : med!.notes
-        ]),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: MediaQuery.of(context).size.width * .8,
-          child: TextField(
-            decoration: InputDecoration(
-              label: const Text("quantity").tr(),
-              errorText: _validateNumber ? "no_empty_value".tr() : null,
-            ),
-            keyboardType: TextInputType.number,
-            controller: quantityField,
-          ),
+        const SizedBox(height: 8),
+        Text("med_name".tr(args: [med!.name]), style: textTheme.bodyLarge),
+        const SizedBox(height: 12),
+        Text(
+          "med_dosage".tr(args: ["${med!.dose}", tr(med!.unit.string)]),
+          style: textTheme.bodyLarge,
         ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: MediaQuery.of(context).size.width * .8,
-          child: TextField(
-            decoration: InputDecoration(label: const Text("reason").tr()),
-            keyboardType: TextInputType.text,
-            controller: reasonField,
-          ),
+        const SizedBox(height: 12),
+        Text(
+          "med_notes".tr(args: [(med!.notes.isEmpty) ? "/" : med!.notes]),
+          style: textTheme.bodyLarge,
         ),
-        ElevatedButton(
+        const SizedBox(height: 24),
+        TextField(
+          decoration: InputDecoration(
+            label: Text("quantity".tr()),
+            errorText: _validateNumber ? "no_empty_value".tr() : null,
+          ),
+          keyboardType: TextInputType.number,
+          controller: quantityField,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          decoration: InputDecoration(label: Text("reason".tr())),
+          keyboardType: TextInputType.text,
+          controller: reasonField,
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
           onPressed: saveData,
-          child: const Text("add_summary").tr(),
+          icon: const Icon(Icons.check),
+          label: Text("add_summary".tr()),
         ),
       ];
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
-      body: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: MediaQuery.of(context).size.width * .2,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: rows,
-        ),
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: rows,
       ),
     );
   }

@@ -7,13 +7,14 @@ class DeleteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.red,
-        foregroundColor: Colors.black,
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: colors.error,
+        foregroundColor: colors.onError,
       ),
       onPressed: () => Navigator.of(context).pop(true),
-      child: const Text("delete").tr(),
+      child: Text("delete".tr()),
     );
   }
 }

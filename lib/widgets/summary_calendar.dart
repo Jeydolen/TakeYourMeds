@@ -9,6 +9,7 @@ import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/day_events_list.dart';
+import 'package:take_your_meds/widgets/delete_button.dart';
 import 'package:take_your_meds/pages/summary_presentation.dart';
 
 class SummaryCalendar extends StatefulWidget {
@@ -62,6 +63,40 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     return ((offset + daysInMonth) / DateTime.daysPerWeek).ceil();
   }
 
+  void _onPageChanged(DateTime pageAnchor) {
+    final DateTime focused = DateTime(
+      _focusedDay.year,
+      _focusedDay.month,
+      _focusedDay.day,
+    );
+    final DateTime start = DateTime(
+      pageAnchor.year,
+      pageAnchor.month,
+      pageAnchor.day,
+    );
+
+    // Switching between month and week view reconfigures the calendar from
+    // [_focusedDay] and then reports the anchor of the page it resolved. That
+    // anchor (first of month / start of week) can be earlier than
+    // [_focusedDay]; storing it makes the next view switch start from the
+    // boundary date and drift backwards. Ignore page reports that already
+    // contain the focused date and only follow real page navigation.
+    final bool focusedOnPage = _calendarView == CalendarView.month
+        ? focused.year == start.year && focused.month == start.month
+        : !focused.isBefore(start) &&
+              focused.isBefore(
+                DateTime(start.year, start.month, start.day + 7),
+              );
+
+    if (focusedOnPage) {
+      return;
+    }
+
+    setState(() {
+      _focusedDay = start;
+    });
+  }
+
   void _onDateSelected(DateTime selectedDay, List<MedEvent> events) {
     final DateTime? previous = _selectedDay;
     if (previous == null || !isSameDay(previous, selectedDay)) {
@@ -89,16 +124,22 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       MaterialPageRoute(builder: (_) => SummaryPresentationPage(event: value)),
     );
 
-    if (result != null) {
+    if (result != null && mounted) {
+      final MedEvent updated = result;
       // Replacing old value with new event
-      medEvents[medEvents.indexOf(value)] = result;
+      final int index = medEvents.indexOf(value);
+      if (index != -1) {
+        setState(() {
+          medEvents[index] = updated;
+          _rebuildEventsByDay();
+        });
+      }
 
       // Keeping the per-day index and the list below in sync
-      _rebuildEventsByDay();
       _refreshSelectedEvents();
 
       // Saving new list
-      widget.removeEvent(result, value);
+      widget.removeEvent(updated, value);
     }
 
     return result;
@@ -115,17 +156,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
           DateFormat.yMMMEd().add_Hm().format(event.datetime),
         ],
       ),
-      actions: [
-        const CancelButton(),
-        ElevatedButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.black,
-          ),
-          child: const Text("delete").tr(),
-        ),
-      ],
+      actions: [const CancelButton(), const DeleteButton()],
     );
 
     // Show confirmation dialog
@@ -134,12 +165,15 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       builder: (_) => dialog,
     );
 
-    if (doRemove == true) {
-      // Removing event from list
-      medEvents.remove(event);
+    if (doRemove == true && mounted) {
+      // Removing event from list and rebuilding the calendar so its event
+      // markers disappear immediately.
+      setState(() {
+        medEvents.remove(event);
+        _rebuildEventsByDay();
+      });
 
       // Keeping the per-day index and the list below in sync
-      _rebuildEventsByDay();
       _refreshSelectedEvents();
 
       // Saving new list
@@ -172,22 +206,26 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   }
 
   @override
+  void didUpdateWidget(covariant SummaryCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (!identical(oldWidget.medEvents, widget.medEvents)) {
+      medEvents = widget.medEvents;
+      _rebuildEventsByDay();
+      _refreshSelectedEvents();
+    }
+  }
+
+  @override
   void dispose() {
     _selectedEvents.dispose();
     super.dispose();
   }
 
-  void _toggleView() {
-    setState(() {
-      _calendarView = _calendarView == CalendarView.month
-          ? CalendarView.week
-          : CalendarView.month;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     // The whole page scrolls as one: calendar, expand button and the events
     // of the selected day. Nothing is expanded to fill leftover space, so a
@@ -195,8 +233,8 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     return SingleChildScrollView(
       child: Column(
         children: [
-          Container(
-            color: Theme.of(context).canvasColor,
+          ColoredBox(
+            color: colors.surface,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 // The grid spans the full width; day cells are square unless
@@ -215,19 +253,26 @@ class SummaryCalendarState extends State<SummaryCalendar> {
 
                 return Column(
                   children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _toggleView,
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.primary,
-                        ),
-                        child: Text(
-                          (_calendarView == CalendarView.month
-                                  ? "week"
-                                  : "month")
-                              .tr(),
-                        ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<CalendarView>(
+                        showSelectedIcon: false,
+                        segments: <ButtonSegment<CalendarView>>[
+                          ButtonSegment<CalendarView>(
+                            value: CalendarView.month,
+                            label: Text("month".tr()),
+                          ),
+                          ButtonSegment<CalendarView>(
+                            value: CalendarView.week,
+                            label: Text("week".tr()),
+                          ),
+                        ],
+                        selected: <CalendarView>{_calendarView},
+                        onSelectionChanged: (Set<CalendarView> selection) {
+                          setState(() {
+                            _calendarView = selection.first;
+                          });
+                        },
                       ),
                     ),
                     SizedBox(
@@ -237,19 +282,57 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                         selectedDate: _selectedDay,
                         focusedDate: _focusedDay,
                         onDateSelected: _onDateSelected,
-                        onPageChanged: (date) {
-                          setState(() {
-                            _focusedDay = date;
-                          });
-                        },
+                        onPageChanged: _onPageChanged,
                         eventsForDate: (day) => _getEventsForDay(day),
                         theme: CalendarCarouselThemeData(
+                          day: CalendarDayStyle(
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          outsideMonth: CalendarDayStyle(
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          weekend: CalendarDayStyle(
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.tertiary,
+                            ),
+                          ),
                           today: CalendarDayStyle(
                             backgroundColor: colors.primaryContainer,
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          selected: CalendarDayStyle(
+                            backgroundColor: colors.primary,
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.onPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          disabled: CalendarDayStyle(
+                            textStyle: textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurface.withValues(alpha: 0.38),
+                            ),
+                          ),
+                          header: CalendarHeaderStyle(
+                            textStyle: textTheme.titleMedium?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                            iconColor: colors.onSurfaceVariant,
+                          ),
+                          weekday: CalendarWeekdayStyle(
+                            textStyle: textTheme.labelMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                           marker: CalendarMarkerStyle(
-                            color: colors.onSurface,
-                            selectedColor: colors.onSurface,
+                            color: colors.primary,
+                            selectedColor: colors.onPrimary,
                             maxVisible: 5,
                           ),
                         ),
@@ -262,13 +345,11 @@ class SummaryCalendarState extends State<SummaryCalendar> {
           ),
           SizedBox(
             width: double.infinity,
-            height: 50,
-            child: TextButton(
+            height: 48,
+            child: FilledButton.tonalIcon(
               onPressed: showSummaryForDay,
-              style: TextButton.styleFrom(
-                backgroundColor: Theme.of(context).canvasColor,
-              ),
-              child: const Text("expand_summary").tr(),
+              icon: const Icon(Icons.open_in_full),
+              label: Text("expand_summary".tr()),
             ),
           ),
           ValueListenableBuilder<List<MedEvent>>(

@@ -9,6 +9,7 @@ import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/widgets/reminder.dart' as reminder_page;
 import 'package:take_your_meds/widgets/cancel_button.dart';
+import 'package:take_your_meds/widgets/delete_button.dart';
 
 class ReminderList extends StatefulWidget {
   const ReminderList({super.key});
@@ -99,19 +100,9 @@ class ReminderListState extends State<ReminderList> {
     bool? remove = await showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("del_reminder_title").tr(),
-        content: const Text("del_reminder").tr(),
-        actions: [
-          const CancelButton(),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.black,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("delete").tr(),
-          ),
-        ],
+        title: Text("del_reminder_title".tr()),
+        content: Text("del_reminder".tr()),
+        actions: const [CancelButton(), DeleteButton()],
       ),
     );
 
@@ -134,97 +125,91 @@ class ReminderListState extends State<ReminderList> {
     }
   }
 
-  List<Widget> generateElements(List<Reminder> json) {
-    List<Widget> elements = [];
-    elements.add(
-      Center(
-        child: const Text("reminders", style: TextStyle(fontSize: 25.0)).tr(),
+  Widget _dayBadge(BuildContext context, String day) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        day.tr(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onSecondaryContainer,
+        ),
       ),
     );
+  }
 
-    for (Reminder el in json) {
-      bool isSwitched = el.enabled;
-      bool recurrent = el.recurrent;
+  Widget _reminderTile(Reminder element) {
+    bool isSwitched = element.enabled;
+    bool recurrent = element.recurrent;
 
-      DateTime reminderTime = el.time;
-      bool isExpired = DateTime.now().isAfter(reminderTime);
+    DateTime reminderTime = element.time;
+    bool isExpired = DateTime.now().isAfter(reminderTime);
 
-      // If alarm is past now then disable
-      if (!recurrent && isExpired) {
-        isSwitched = false;
-      }
+    // If alarm is past now then disable
+    if (!recurrent && isExpired) {
+      isSwitched = false;
+    }
 
-      List<Widget> dayBtns = [];
-      if (recurrent) {
-        for (String day in el.days) {
-          ButtonStyle style = ButtonStyle(
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            minimumSize: const WidgetStatePropertyAll(Size.zero),
-            fixedSize: const WidgetStatePropertyAll(Size(20, 20)),
-            shape: WidgetStateProperty.all(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18.0)),
-            ),
-          );
+    DateFormat dateFormat = DateFormat.Hm();
+    if (!recurrent) {
+      dateFormat.add_EEEE();
+    }
 
-          Widget t = ElevatedButton(
-            onPressed: () {},
-            style: style,
-            child: Text(day.tr()[0]),
-          );
-          dayBtns.add(t);
-        }
-      }
-
-      Widget row = SizedBox(
-        width: MediaQuery.of(context).size.width / 2,
-        child: Wrap(children: dayBtns),
-      );
-
-      DateFormat dateFormat = DateFormat.Hm();
-      if (!recurrent) {
-        dateFormat.add_EEEE();
-      }
-
-      elements.add(
-        ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
-          key: UniqueKey(),
-          title: TextButton(
-            onPressed: () => showReminder(el),
-            onLongPress: () => deleteReminder(el),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: MediaQuery.of(context).size.width / 4,
-                  child: Text(dateFormat.format(reminderTime)),
+    return Card(
+      key: UniqueKey(),
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+      child: ListTile(
+        onTap: () => showReminder(element),
+        onLongPress: () => deleteReminder(element),
+        title: Text(dateFormat.format(reminderTime)),
+        subtitle: recurrent
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: element.days
+                      .map((day) => _dayBadge(context, day))
+                      .toList(),
                 ),
-                row,
-                Expanded(
-                  child: Switch(
-                    value: isSwitched,
-                    onChanged: (t) => switchSave(t, el),
-                  ),
-                ),
-              ],
-            ),
+              )
+            : null,
+        trailing: Semantics(
+          label: "toggle_reminder".tr(),
+          child: Switch(
+            value: isSwitched,
+            onChanged: (value) => switchSave(value, element),
           ),
         ),
-      );
-    }
-
-    if (elements.length == 1) {
-      elements.add(Center(child: const Text("no_reminder").tr()));
-    }
-
-    return elements;
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (reminders == null) {
-      return const CircularProgressIndicator();
+      return const Center(child: CircularProgressIndicator());
     }
 
-    return ListView(children: generateElements(reminders!));
+    if (reminders!.isEmpty) {
+      return Center(
+        child: Text(
+          "no_reminder".tr(),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: reminders!.map(_reminderTile).toList(),
+    );
   }
 }

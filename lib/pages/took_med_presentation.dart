@@ -47,85 +47,88 @@ class TookMedPresentationPageState extends State<TookMedPresentationPage> {
   @override
   Widget build(BuildContext context) {
     med = ModalRoute.of(context)!.settings.arguments as Medication;
-    return Scaffold(
-        appBar: AppBar(title: const Text("took_med").tr(args: [med.name])),
-        body: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: ListView(
-            children: [
-              const SizedBox(height: 20),
-              const Text("med_name").tr(args: [med.name]),
-              const SizedBox(height: 20),
-              const Text("med_dosage").tr(args: [
-                med.dose.toString(),
-                tr(med.unit.string),
-              ]),
-              const SizedBox(height: 20),
-              const Text("med_notes").tr(args: [
-                (med.notes.isEmpty) ? "/" : med.notes,
-              ]),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  TimeButton(
-                    onPressed: (DateTime newDate) {
-                      setState(() {
-                        now = newDate;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: () async {
-                      DateTime? dt = await showDatePicker(
-                        context: context,
-                        initialDate: now,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2050),
-                      );
+    final ThemeData theme = Theme.of(context);
+    final TextTheme textTheme = theme.textTheme;
 
-                      if (dt != null) {
-                        setState(() {
-                          now = DateTime(
-                            dt.year,
-                            dt.month,
-                            dt.day,
-                            now.hour,
-                            now.minute,
-                          );
-                        });
-                      }
-                    },
-                    child: const Text("change_day").tr(),
-                  ),
-                ],
+    return Scaffold(
+      appBar: AppBar(title: Text("took_med".tr(args: [med.name]))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Text("med_name".tr(args: [med.name]), style: textTheme.bodyLarge),
+          const SizedBox(height: 16),
+          Text(
+            "med_dosage".tr(args: [med.dose.toString(), tr(med.unit.string)]),
+            style: textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            "med_notes".tr(args: [(med.notes.isEmpty) ? "/" : med.notes]),
+            style: textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 24),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TimeButton(
+                onPressed: (DateTime newDate) {
+                  setState(() {
+                    now = newDate;
+                  });
+                },
               ),
-              SizedBox(
-                width: 50,
-                child: TextField(
-                  decoration: InputDecoration(
-                    label: const Text("quantity").tr(),
-                    errorText: _validate ? "no_empty_value".tr() : null,
-                  ),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  controller: quantityField,
-                ),
-              ),
-              SizedBox(
-                width: 50,
-                child: TextField(
-                  decoration: InputDecoration(label: const Text("reason").tr()),
-                  keyboardType: TextInputType.text,
-                  controller: reasonField,
-                ),
-              ),
-              ElevatedButton(
-                onPressed: saveData,
-                child: const Text("add_summary").tr(),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  DateTime? dt = await showDatePicker(
+                    context: context,
+                    initialDate: now,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2050),
+                  );
+
+                  if (dt != null) {
+                    setState(() {
+                      now = DateTime(
+                        dt.year,
+                        dt.month,
+                        dt.day,
+                        now.hour,
+                        now.minute,
+                      );
+                    });
+                  }
+                },
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text("change_day".tr()),
               ),
             ],
           ),
-        ));
+          const SizedBox(height: 24),
+          TextField(
+            decoration: InputDecoration(
+              label: Text("quantity".tr()),
+              errorText: _validate ? "no_empty_value".tr() : null,
+            ),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            controller: quantityField,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            decoration: InputDecoration(label: Text("reason".tr())),
+            keyboardType: TextInputType.text,
+            controller: reasonField,
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: saveData,
+            icon: const Icon(Icons.check),
+            label: Text("add_summary".tr()),
+          ),
+        ],
+      ),
+    );
   }
 }

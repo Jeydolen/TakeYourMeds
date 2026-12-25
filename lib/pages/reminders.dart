@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/widgets/reminder_list.dart';
@@ -30,13 +31,12 @@ class RemindersPageState extends State<RemindersPage> {
     // Alarms
     return Scaffold(
       key: key,
-      appBar: AppBar(
-        actions: [
-          ElevatedButton(
-            onPressed: addReminder,
-            child: const Icon(Icons.add_alarm),
-          ),
-        ],
+      appBar: AppBar(title: Text("reminders".tr())),
+      floatingActionButton: FloatingActionButton(
+        heroTag: "reminders_add_alarm_fab",
+        tooltip: "add_reminder".tr(),
+        onPressed: addReminder,
+        child: const Icon(Icons.add_alarm),
       ),
       body: const ReminderList(),
     );

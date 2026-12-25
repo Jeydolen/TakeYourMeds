@@ -18,15 +18,30 @@ class MedsListState extends State<MedsList> {
   bool edit = false;
   late List<Medication> json;
 
-  Widget emptyList() => Center(
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(child: const Text("no_meds").tr()),
-        ElevatedButton(onPressed: addMed, child: const Icon(Icons.add)),
-      ],
-    ),
-  );
+  Widget emptyList() {
+    final ThemeData theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "no_meds".tr(),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: addMed,
+              icon: const Icon(Icons.add),
+              label: Text("add_med".tr()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void reorderList(int oldIndex, int newIndex) {
     // onReorderItem already provides the index relative to the list after
@@ -80,8 +95,8 @@ class MedsListState extends State<MedsList> {
 
   Future<void> removeMedDialog(Medication element) async {
     AlertDialog dialog = AlertDialog(
-      title: const Text("del_med_title").tr(args: [element.name]),
-      content: const Text("del_med").tr(),
+      title: Text("del_med_title".tr(args: [element.name])),
+      content: Text("del_med".tr()),
       actions: const <Widget>[CancelButton(), DeleteButton()],
     );
 
@@ -97,8 +112,8 @@ class MedsListState extends State<MedsList> {
 
   Future<bool?> addFavoriteDialog(Medication element) async {
     AlertDialog dialog = AlertDialog(
-      title: const Text("del_favorite_title").tr(),
-      content: const Text("del_favorite").tr(args: [element.name]),
+      title: Text("del_favorite_title".tr()),
+      content: Text("del_favorite".tr(args: [element.name])),
       actions: const <Widget>[CancelButton(), DeleteButton()],
     );
 
@@ -130,22 +145,27 @@ class MedsListState extends State<MedsList> {
     }
   }
 
+  Color _foregroundFor(Color background) {
+    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+  }
+
   List<Widget> generateElements(List<Medication> json, Function onClick) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
     return json.asMap().entries.map((entry) {
       final int index = entry.key;
       final Medication element = entry.value;
+      final bool hasCustomColor = element.color != null;
 
-      Color backgroundColor = element.color != null
+      final Color backgroundColor = hasCustomColor
           ? Color(element.color!)
-          : Theme.of(context).canvasColor;
-
-      Color foregroundColor = backgroundColor.computeLuminance() > .5
-          ? Colors.black
-          : Colors.white;
-
-      ButtonStyle btnStyle = TextButton.styleFrom(
-        foregroundColor: foregroundColor,
-      );
+          : colors.surfaceContainerLow;
+      final Color foregroundColor = hasCustomColor
+          ? _foregroundFor(backgroundColor)
+          : colors.onSurface;
 
       // Reordering is wired explicitly instead of through the library's
       // default handles (see [build]): holding a row starts a drag on every
@@ -153,35 +173,63 @@ class MedsListState extends State<MedsList> {
       return ReorderableDelayedDragStartListener(
         key: UniqueKey(),
         index: index,
-        child: ListTile(
-          tileColor: backgroundColor,
-          contentPadding: const EdgeInsets.fromLTRB(10, 0, 0, 0),
-          title: TextButton(
-            style: btnStyle,
-            onPressed: () => edit ? {} : onClick(element),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Card(
+          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          color: backgroundColor,
+          child: ListTile(
+            onTap: edit ? null : () => onClick(element),
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            title: Row(
               children: [
-                Text(element.name),
-                Text(element.dose.toString()),
-                Text(element.unit.string).tr(),
-                TextButton(
-                  style: btnStyle,
-                  onPressed: () => updateFavorite(element),
-                  child: element.favorite
-                      ? const Icon(Icons.star)
-                      : const Icon(Icons.star_outline),
+                Expanded(
+                  child: Text(
+                    element.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: foregroundColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  "${element.dose} ${element.unit.string.tr()}",
+                  style: textTheme.bodyMedium?.copyWith(color: foregroundColor),
                 ),
               ],
             ),
-          ),
-          trailing: TextButton(
-            style: btnStyle,
-            child: Icon(
-              edit ? Icons.delete : Icons.drag_handle,
-              color: foregroundColor,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip:
+                      (element.favorite ? "remove_favorite" : "add_favorite")
+                          .tr(),
+                  icon: Icon(
+                    element.favorite ? Icons.star : Icons.star_outline,
+                  ),
+                  color: foregroundColor,
+                  onPressed: () => updateFavorite(element),
+                ),
+                if (edit)
+                  IconButton(
+                    tooltip: "remove_medication".tr(),
+                    icon: Icon(Icons.delete, color: foregroundColor),
+                    onPressed: () => onClick(element),
+                  )
+                else
+                  Tooltip(
+                    message: "reorder_medication".tr(),
+                    child: Semantics(
+                      label: "reorder_medication".tr(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Icon(Icons.drag_handle, color: foregroundColor),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            onPressed: () => edit ? onClick(element) : {},
           ),
         ),
       );
@@ -199,28 +247,50 @@ class MedsListState extends State<MedsList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("took_med_general").tr(),
+        title: Text("took_med_general".tr()),
         actions: [
-          ElevatedButton(
+          IconButton(
+            tooltip: (edit ? "cancel" : "edit").tr(),
             onPressed: editList,
-            child: Icon(edit ? Icons.cancel : Icons.edit),
+            icon: Icon(edit ? Icons.cancel : Icons.edit),
           ),
         ],
       ),
       body: json.isEmpty
           ? emptyList()
-          : ReorderableListView(
-              onReorderItem: reorderList,
-              // On desktop platforms the library would otherwise stack its
-              // own default drag handle over the trailing edge of every
-              // row, covering the delete button in edit mode. Drag handles
-              // are now built explicitly by generateElements instead, so no
-              // widget overlaps the row buttons.
-              buildDefaultDragHandles: false,
-              children: generateElements(
-                json,
-                edit ? removeMedDialog : showMed,
-              ),
+          : Column(
+              children: [
+                Expanded(
+                  child: ReorderableListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    onReorderItem: reorderList,
+                    // On desktop platforms the library would otherwise stack
+                    // its own default drag handle over the trailing edge of
+                    // every row, covering the delete button in edit mode. Drag
+                    // handles are now built explicitly by generateElements,
+                    // so no widget overlaps the row buttons.
+                    buildDefaultDragHandles: false,
+                    children: generateElements(
+                      json,
+                      edit ? removeMedDialog : showMed,
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: addMed,
+                        icon: const Icon(Icons.add),
+                        label: Text("add_med".tr()),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
     );
   }

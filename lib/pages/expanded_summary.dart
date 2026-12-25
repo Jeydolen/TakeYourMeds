@@ -6,6 +6,7 @@ import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/mood_event.dart';
+import 'package:take_your_meds/common/theme/mood_theme.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/event_list.dart';
 
@@ -17,7 +18,7 @@ class ExpandedSummaryPage extends StatefulWidget {
 }
 
 class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
-  Widget view = const CircularProgressIndicator();
+  Widget view = const Center(child: CircularProgressIndicator());
   List<dynamic> events = [];
   List<MedEvent> medEvents = [];
   Function? showEvt;
@@ -36,7 +37,7 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
         "show_event": showEvt,
         "remove_event": removeEvt,
         "get_events_for_day": getEvtForDay,
-        "med_events": medEvents
+        "med_events": medEvents,
       },
     );
   }
@@ -75,14 +76,25 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
     });
   }
 
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Center(
+        child: Text(title.tr(), style: Theme.of(context).textTheme.titleMedium),
+      ),
+    );
+  }
+
   void populateSummary() async {
     if (moods == null) {
       await getMoods();
     }
 
-    Widget body = Center(child: const Text("nothing_show").tr());
+    Widget body = Center(child: Text("nothing_show".tr()));
 
     if (mounted) {
+      final ThemeData theme = Theme.of(context);
+      final MoodPalette moodPalette = MoodPalette.of(context);
       List<Map<String, dynamic>> total = [];
       for (MedEvent event in medEvents) {
         int index = total.indexWhere((element) => element["uid"] == event.uid);
@@ -107,27 +119,16 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
 
       List<Widget> totalWidgets = [];
       for (Map<String, dynamic> el in total) {
-        var widget = Container(
-          margin: const EdgeInsets.symmetric(
-            vertical: 4,
-            horizontal: 12,
-          ),
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            tileColor: Theme.of(context).focusColor,
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text("${el["quantity"]}x"),
-                Text(el["name"].toString()),
-                Text("${el["quantity"] * el["dose"]} ${el["unit"]}")
-              ],
+        totalWidgets.add(
+          Card(
+            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+            child: ListTile(
+              leading: CircleAvatar(child: Text("${el["quantity"]}x")),
+              title: Text(el["name"].toString()),
+              trailing: Text("${el["quantity"] * el["dose"]} ${el["unit"]}"),
             ),
           ),
         );
-        totalWidgets.add(widget);
       }
 
       List<Widget> moodWidgets = [];
@@ -139,52 +140,44 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
           continue;
         }
         Mood mood = el.mood;
-        var widget = Container(
-          margin: const EdgeInsets.symmetric(
-            vertical: 4,
-            horizontal: 12,
-          ),
-          child: ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            tileColor: mood.moodColor,
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(tr(mood.string)),
-                Text(DateFormat.Hm().format(moodDate)),
-              ],
+        final Color background = moodPalette.backgroundFor(mood);
+        final Color foreground = moodPalette.foregroundFor(mood);
+        moodWidgets.add(
+          Card(
+            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+            color: background,
+            child: ListTile(
+              leading: Icon(mood.icon, color: foreground),
+              title: Text(
+                tr(mood.string),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              trailing: Text(
+                DateFormat.Hm().format(moodDate),
+                style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
+              ),
             ),
           ),
         );
-        moodWidgets.add(widget);
       }
 
       body = ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: const Text("total").tr()),
-          ),
+          const SizedBox(height: 12),
+          _sectionTitle(context, "total"),
           ...totalWidgets,
-          moodWidgets.isNotEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: const Text("mood").tr()),
-                )
-              : const SizedBox(),
-          ...moodWidgets,
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: const Text("summary").tr()),
-          ),
-          EventList(
-            medEvents,
-            showEvent,
-            removeEvent,
-            key: UniqueKey(),
-          ),
+          if (moodWidgets.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _sectionTitle(context, "mood"),
+            ...moodWidgets,
+          ],
+          const SizedBox(height: 8),
+          _sectionTitle(context, "summary"),
+          EventList(medEvents, showEvent, removeEvent, key: UniqueKey()),
         ],
       );
 
@@ -261,33 +254,40 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
         },
         child: Scaffold(
           appBar: AppBar(
-            title: const Text("expanded_summary").tr(args: [dayOfEvents]),
+            title: Text("expanded_summary".tr(args: [dayOfEvents])),
           ),
-          bottomNavigationBar: Container(
-            color: Theme.of(context).canvasColor,
+          bottomNavigationBar: BottomAppBar(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TextButton(
-                  onPressed: () {
-                    gotoDate(dayBefore);
-                  },
-                  child: Row(
-                    children: [
-                      const Icon(Icons.arrow_back),
-                      Text(dateToString(dayBefore)),
-                    ],
+                Tooltip(
+                  message: "previous_day".tr(),
+                  child: TextButton(
+                    onPressed: () {
+                      gotoDate(dayBefore);
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(Icons.arrow_back),
+                        const SizedBox(width: 8),
+                        Text(dateToString(dayBefore)),
+                      ],
+                    ),
                   ),
                 ),
-                TextButton(
-                  onPressed: () {
-                    gotoDate(dayAfter);
-                  },
-                  child: Row(
-                    children: [
-                      Text(dateToString(dayAfter)),
-                      const Icon(Icons.arrow_forward)
-                    ],
+                Tooltip(
+                  message: "next_day".tr(),
+                  child: TextButton(
+                    onPressed: () {
+                      gotoDate(dayAfter);
+                    },
+                    child: Row(
+                      children: [
+                        Text(dateToString(dayAfter)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward),
+                      ],
+                    ),
                   ),
                 ),
               ],

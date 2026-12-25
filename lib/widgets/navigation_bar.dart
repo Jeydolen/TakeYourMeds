@@ -1,53 +1,43 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 
-class NavigationBar extends StatefulWidget {
-  const NavigationBar({super.key, required this.onClick});
-  final Function onClick;
+class AppNavigationBar extends StatelessWidget {
+  const AppNavigationBar({
+    super.key,
+    required this.currentIndex,
+    required this.onDestinationSelected,
+  });
 
-  @override
-  State<NavigationBar> createState() => NavigationBarState();
-}
-
-class NavigationBarState extends State<NavigationBar> {
-  int currIndex = 0;
-
-  void nextPage(int index) {
-    if (index == currIndex) {
-      return;
-    }
-
-    setState(() {
-      currIndex = index;
-    });
-
-    widget.onClick(index);
-  }
+  final int currentIndex;
+  final ValueChanged<int> onDestinationSelected;
 
   @override
   Widget build(BuildContext context) {
-    return BottomNavigationBar(
-      type: BottomNavigationBarType.fixed,
-      items: [
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.home),
+    return NavigationBar(
+      selectedIndex: currentIndex,
+      onDestinationSelected: onDestinationSelected,
+      destinations: [
+        NavigationDestination(
+          icon: const Icon(Icons.home_outlined),
+          selectedIcon: const Icon(Icons.home),
           label: "home".tr(),
         ),
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.preview),
+        NavigationDestination(
+          icon: const Icon(Icons.preview_outlined),
+          selectedIcon: const Icon(Icons.preview),
           label: "summary".tr(),
         ),
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.alarm),
+        NavigationDestination(
+          icon: const Icon(Icons.alarm_outlined),
+          selectedIcon: const Icon(Icons.alarm),
           label: "reminders".tr(),
         ),
-        BottomNavigationBarItem(
-          icon: const Icon(Icons.miscellaneous_services),
+        NavigationDestination(
+          icon: const Icon(Icons.miscellaneous_services_outlined),
+          selectedIcon: const Icon(Icons.miscellaneous_services),
           label: "other".tr(),
         ),
       ],
-      currentIndex: currIndex,
-      onTap: (int index) => nextPage(index),
     );
   }
 }

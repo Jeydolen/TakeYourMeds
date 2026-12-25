@@ -18,7 +18,7 @@ class AddReminderPage extends StatefulWidget {
 }
 
 class AddReminderPageState extends State<AddReminderPage> {
-  Widget dropdown = const CircularProgressIndicator();
+  Widget dropdown = const Center(child: CircularProgressIndicator());
   DateTime now = DateTime.now();
   String currMed = 'none';
   bool recurrent = false;
@@ -59,34 +59,16 @@ class AddReminderPageState extends State<AddReminderPage> {
     }
   }
 
-  Widget dayBtn(Day day) {
-    String key = day.string;
-    ButtonStyle style = ButtonStyle(
-      shape: WidgetStateProperty.all(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(18.0)),
-      ),
-    );
-
-    if (!days[key]!) {
-      return TextButton(
-        onPressed: () {
-          setState(() {
-            days[key] = !days[key]!;
-          });
-        },
-        style: style,
-        child: Text(key.tr()),
-      );
-    }
-
-    return ElevatedButton(
-      onPressed: () {
+  Widget dayChip(Day day) {
+    final String key = day.string;
+    return FilterChip(
+      label: Text(key.tr()),
+      selected: days[key]!,
+      onSelected: (bool selected) {
         setState(() {
-          days[key] = !days[key]!;
+          days[key] = selected;
         });
       },
-      style: style,
-      child: Text(key.tr()),
     );
   }
 
@@ -99,12 +81,13 @@ class AddReminderPageState extends State<AddReminderPage> {
   Future<void> generateDropDown() async {
     List<Medication> medications = await MedRepository.getAll();
 
-    List<DropdownMenuItem<String>> dropDownMeds =
-        generateDropdownItems(medications);
+    List<DropdownMenuItem<String>> dropDownMeds = generateDropdownItems(
+      medications,
+    );
 
     // Adding default value
     dropDownMeds.add(
-      DropdownMenuItem<String>(value: 'none', child: const Text("none").tr()),
+      DropdownMenuItem<String>(value: 'none', child: Text("none".tr())),
     );
 
     if (!mounted) {
@@ -113,6 +96,8 @@ class AddReminderPageState extends State<AddReminderPage> {
 
     setState(() {
       dropdown = DropdownButtonFormField<String>(
+        isExpanded: true,
+        decoration: InputDecoration(labelText: "medication".tr().capitalize()),
         initialValue: currMed,
         onChanged: changeMed,
         items: dropDownMeds,
@@ -123,18 +108,24 @@ class AddReminderPageState extends State<AddReminderPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("add_reminder").tr()),
-      body: Column(
+      appBar: AppBar(title: Text("add_reminder".tr())),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
-          TimeButton(
-            onPressed: (DateTime newDate) {
-              setState(() {
-                now = newDate;
-              });
-            },
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TimeButton(
+              onPressed: (DateTime newDate) {
+                setState(() {
+                  now = newDate;
+                });
+              },
+            ),
           ),
+          const SizedBox(height: 8),
           CheckboxListTile(
-            title: const Text("recurrent").tr(),
+            contentPadding: EdgeInsets.zero,
+            title: Text("recurrent".tr()),
             value: recurrent,
             onChanged: (value) {
               setState(() {
@@ -142,18 +133,23 @@ class AddReminderPageState extends State<AddReminderPage> {
               });
             },
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: dropdown,
+          const SizedBox(height: 8),
+          dropdown,
+          if (recurrent) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: Day.values.map(dayChip).toList(),
+            ),
+          ],
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: saveData,
+            icon: const Icon(Icons.check),
+            label: Text("submit".tr()),
           ),
-          recurrent
-              ? Wrap(
-                alignment: WrapAlignment.center,
-                children: Day.values.map((e) => dayBtn(e)).toList(),
-              )
-              : const SizedBox(),
-          const SizedBox(height: 20),
-          ElevatedButton(onPressed: saveData, child: const Text("submit").tr()),
         ],
       ),
     );

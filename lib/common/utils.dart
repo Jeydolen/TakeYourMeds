@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/widgets/medication_color_drop.dart';
 
 extension StringExtension on String {
   String capitalize() {
@@ -15,7 +16,16 @@ List<DropdownMenuItem<String>> generateDropdownItems(
     .map(
       (element) => DropdownMenuItem<String>(
         value: element.uid,
-        child: Text(element.name),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MedicationColorDrop(color: element.color),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(element.name, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
       ),
     )
     .toList();

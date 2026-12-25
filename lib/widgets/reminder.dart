@@ -69,7 +69,10 @@ class ReminderState extends State<Reminder> {
       recurrent: recurrent,
       time: reminderTime,
       days: recurrent
-          ? days.entries.where((entry) => entry.value).map((e) => e.key).toList()
+          ? days.entries
+                .where((entry) => entry.value)
+                .map((e) => e.key)
+                .toList()
           : const <String>[],
       medUid: currMed != "none" ? currMed : null,
     );
@@ -103,16 +106,18 @@ class ReminderState extends State<Reminder> {
       medList = medications;
     });
 
-    List<DropdownMenuItem<String>> dropDownMeds =
-        generateDropdownItems(medications);
+    List<DropdownMenuItem<String>> dropDownMeds = generateDropdownItems(
+      medications,
+    );
 
     // Adding default value
     dropDownMeds.add(
-      DropdownMenuItem<String>(value: 'none', child: const Text("none").tr()),
+      DropdownMenuItem<String>(value: 'none', child: Text("none".tr())),
     );
 
     setState(() {
       dropdown = DropdownButtonFormField<String>(
+        isExpanded: true,
         initialValue: currMed,
         onChanged: (value) => changeMed(value!),
         items: dropDownMeds,
@@ -120,122 +125,11 @@ class ReminderState extends State<Reminder> {
     });
   }
 
-  Widget showReminder() {
-    List<Widget> dayButtons = [];
-    if (recurrent) {
-      for (MapEntry<String, bool> entry in days.entries) {
-        String day = entry.key;
-        bool enabled = entry.value;
-
-        ButtonStyle style = ButtonStyle(
-          shape: WidgetStateProperty.all(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18.0)),
-          ),
-        );
-
-        Widget t = enabled
-            ? ElevatedButton(
-                onPressed: () => switchDay(day),
-                style: style,
-                child: Text(day.tr()),
-              )
-            : TextButton(
-                onPressed: () => switchDay(day),
-                style: style,
-                child: Text(day.tr()),
-              );
-        dayButtons.add(t);
-      }
-    }
-
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: MediaQuery.of(context).size.width * .1,
-      ),
-      child: SizedBox(
-        width: MediaQuery.of(context).size.width * .9,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 20),
-            Text("${tr("medication").capitalize()} :"),
-            dropdown ??= const CircularProgressIndicator(),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TimeButton(
-                  onPressed: (DateTime newTime) {
-                    setState(() {
-                      time = DateTime(
-                        reminderTime.year,
-                        reminderTime.month,
-                        reminderTime.day,
-                        newTime.hour,
-                        newTime.minute,
-                      );
-
-                      reminderTime = time!;
-                    });
-                  },
-                  initialTime: reminderTime,
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    DateTime? dt = await showDatePicker(
-                      context: context,
-                      initialDate: time ??= reminderTime,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2050),
-                    );
-
-                    if (dt != null) {
-                      setState(() {
-                        time = DateTime(
-                          dt.year,
-                          dt.month,
-                          dt.day,
-                          reminderTime.hour,
-                          reminderTime.minute,
-                        );
-
-                        reminderTime = time!;
-                      });
-                    }
-                  },
-                  child: const Text("change_day").tr(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            CheckboxListTile(
-              title: const Text("recurrent").tr(),
-              value: recurrent,
-              onChanged: (value) {
-                setState(() {
-                  recurrent = !recurrent;
-                });
-              },
-            ),
-            const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.center, children: dayButtons),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const DeleteButton(),
-                ElevatedButton(
-                  onPressed: () {
-                    saveData();
-                    Navigator.pop(context, buildUpdated());
-                  },
-                  child: const Text("save").tr(),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+  Widget _dayChip(String day) {
+    return FilterChip(
+      label: Text(day.tr()),
+      selected: days[day]!,
+      onSelected: (_) => switchDay(day),
     );
   }
 
@@ -250,9 +144,107 @@ class ReminderState extends State<Reminder> {
       medName = "medication".tr();
     }
 
+    final ThemeData theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: const Text("reminder_for").tr(args: [medName])),
-      body: showReminder(),
+      appBar: AppBar(title: Text("reminder_for".tr(args: [medName]))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Text(
+            "${tr("medication").capitalize()} :",
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          dropdown ?? const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TimeButton(
+                onPressed: (DateTime newTime) {
+                  setState(() {
+                    time = DateTime(
+                      reminderTime.year,
+                      reminderTime.month,
+                      reminderTime.day,
+                      newTime.hour,
+                      newTime.minute,
+                    );
+
+                    reminderTime = time!;
+                  });
+                },
+                initialTime: reminderTime,
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  DateTime? dt = await showDatePicker(
+                    context: context,
+                    initialDate: time ??= reminderTime,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2050),
+                  );
+
+                  if (dt != null) {
+                    setState(() {
+                      time = DateTime(
+                        dt.year,
+                        dt.month,
+                        dt.day,
+                        reminderTime.hour,
+                        reminderTime.minute,
+                      );
+
+                      reminderTime = time!;
+                    });
+                  }
+                },
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text("change_day".tr()),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text("recurrent".tr()),
+            value: recurrent,
+            onChanged: (value) {
+              setState(() {
+                recurrent = !recurrent;
+              });
+            },
+          ),
+          if (recurrent) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: days.keys.map(_dayChip).toList(),
+            ),
+          ],
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const DeleteButton(),
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  saveData();
+                  Navigator.pop(context, buildUpdated());
+                },
+                icon: const Icon(Icons.save_outlined),
+                label: Text("save".tr()),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

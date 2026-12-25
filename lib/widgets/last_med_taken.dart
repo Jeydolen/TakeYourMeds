@@ -48,28 +48,36 @@ class LastMedTakenState extends State<LastMedTaken> {
 
     return SizedBox(
       width: MediaQuery.of(context).size.width * .8,
-      child: Text(
-        type,
-        style: const TextStyle(fontSize: 18),
-      ).tr(args: [
-        "${event.quantity} x ${tr(event.medication.unit.string)} ${event.medication.name}",
-        DateFormat.Hm().add_EEEE().format(event.datetime),
-      ]),
+      child:
+          Text(
+            type,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontSize: 18),
+          ).tr(
+            args: [
+              "${event.quantity} x ${tr(event.medication.unit.string)} ${event.medication.name}",
+              DateFormat.Hm().add_EEEE().format(event.datetime),
+            ],
+          ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: lastTaken,
-      ),
-      const SizedBox(height: 20),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: lastFavoriteTaken,
-      ),
-    ]);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          child: lastTaken,
+        ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: lastFavoriteTaken,
+        ),
+      ],
+    );
   }
 }

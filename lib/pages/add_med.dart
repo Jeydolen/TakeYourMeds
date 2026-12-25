@@ -11,6 +11,7 @@ import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/data/repositories.dart';
+import 'package:take_your_meds/widgets/cancel_button.dart';
 
 class AddMedPage extends StatefulWidget {
   const AddMedPage({super.key});
@@ -30,12 +31,9 @@ class AddMedPageState extends State<AddMedPage> {
       return;
     }
 
-    // Colors equal to the picker default are stored as `null` (the legacy
-    // convention was `-1`, which [MedRepository] normalizes on read).
-    int? medColor;
-    if (color != null && color != Theme.of(context).canvasColor) {
-      medColor = color!.toARGB32();
-    }
+    // A null colour means "use the theme surface"; any explicitly picked
+    // colour is stored as ARGB.
+    final int? medColor = color?.toARGB32();
 
     final Medication inserted = await MedRepository.insert(
       Medication(
@@ -57,24 +55,26 @@ class AddMedPageState extends State<AddMedPage> {
   void changeColor() {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
+          title: Text("color".tr()),
           content: SingleChildScrollView(
             child: ColorPicker(
-              color: color ?? Theme.of(context).canvasColor,
-              onColorChanged: (Color color) {
+              color:
+                  color ??
+                  Theme.of(dialogContext).colorScheme.surfaceContainerLowest,
+              onColorChanged: (Color pickedColor) {
                 setState(() {
-                  this.color = color;
+                  color = pickedColor;
                 });
               },
             ),
           ),
           actions: [
-            ElevatedButton(
-              child: const Text("submit").tr(),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
+            const CancelButton(),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text("submit".tr()),
             ),
           ],
         );
@@ -82,11 +82,11 @@ class AddMedPageState extends State<AddMedPage> {
     );
   }
 
-  List genFormFields() {
-    List formFields = [];
+  List<Widget> genFormFields() {
+    final List<Widget> formFields = [];
     for (Field f in Field.values) {
-      String field = f.string;
-      formFields.add(const SizedBox(height: 10));
+      final String field = f.string;
+      formFields.add(const SizedBox(height: 12));
 
       Widget formField;
       if (field != "unit") {
@@ -99,7 +99,7 @@ class AddMedPageState extends State<AddMedPage> {
               : null,
           inputFormatters: f.inputType == TextInputType.number
               ? <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9]'))
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
                 ]
               : null,
           onSaved: (String? value) {
@@ -112,11 +112,15 @@ class AddMedPageState extends State<AddMedPage> {
         );
       } else {
         formField = DropdownButtonFormField<Unit>(
-          isDense: false,
-          decoration: const InputDecoration(contentPadding: EdgeInsets.zero),
+          isExpanded: true,
           initialValue: dropdownValue,
           items: Unit.values
-              .map((e) => DropdownMenuItem<Unit>(value: e, child: Text(e.string.tr())))
+              .map(
+                (e) => DropdownMenuItem<Unit>(
+                  value: e,
+                  child: Text(e.string.tr()),
+                ),
+              )
               .toList(),
           onChanged: (Unit? value) {
             setState(() {
@@ -132,46 +136,107 @@ class AddMedPageState extends State<AddMedPage> {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final Color previewColor = color ?? colors.surfaceContainerHighest;
+    final String colorLabel = color == null
+        ? "default_color".tr()
+        : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
+
     return Scaffold(
-      appBar: AppBar(title: const Text("add_med").tr()),
+      appBar: AppBar(title: Text("add_med".tr())),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Form(
-            key: _formKey,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  ...genFormFields(),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      const Text("color").tr(),
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: color,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    ...genFormFields(),
+                    const SizedBox(height: 20),
+                    Tooltip(
+                      message: "choose_color".tr(),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.onSurface,
+                            backgroundColor: colors.surfaceContainerHighest,
+                            side: BorderSide(color: colors.outline),
+                            minimumSize: const Size(64, 56),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            alignment: Alignment.centerLeft,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: changeColor,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: previewColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: colors.outline),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      "color".tr(),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    Text(
+                                      colorLabel,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: colors.onSurface,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.palette_outlined,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
-                        onPressed: changeColor,
-                        child: const SizedBox(),
-                      )
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    child: ElevatedButton(
-                      onPressed: () {
-                        // Validate will return true if the form is valid, or false if
-                        // the form is invalid.
-                        if (_formKey.currentState!.validate()) {
-                          _formKey.currentState!.save();
-                          saveData();
-                        }
-                      },
-                      child: const Text("submit").tr(),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate()) {
+                            _formKey.currentState!.save();
+                            saveData();
+                          }
+                        },
+                        icon: const Icon(Icons.check),
+                        label: Text("submit".tr()),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
