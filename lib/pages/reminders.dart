@@ -33,6 +33,7 @@ class RemindersPageState extends State<RemindersPage> {
       key: key,
       appBar: AppBar(title: Text("reminders".tr())),
       floatingActionButton: FloatingActionButton(
+        heroTag: "reminders_add_alarm_fab",
         tooltip: "add_reminder".tr(),
         onPressed: addReminder,
         child: const Icon(Icons.add_alarm),

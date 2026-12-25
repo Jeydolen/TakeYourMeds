@@ -38,9 +38,9 @@ abstract final class MedRepository {
   }
 
   static Future<Medication?> byUid(String uid) async {
-    final MedRow? row = await (appDatabase.select(appDatabase.meds)
-          ..where((t) => t.uid.equals(uid)))
-        .getSingleOrNull();
+    final MedRow? row = await (appDatabase.select(
+      appDatabase.meds,
+    )..where((t) => t.uid.equals(uid))).getSingleOrNull();
 
     return row == null ? null : fromRow(row);
   }
@@ -50,18 +50,17 @@ abstract final class MedRepository {
   static Future<Map<String, Medication>> allByUid() async {
     final List<MedRow> rows = await appDatabase.select(appDatabase.meds).get();
 
-    return Map.fromEntries(
-      rows.map((row) => MapEntry(row.uid, fromRow(row))),
-    );
+    return Map.fromEntries(rows.map((row) => MapEntry(row.uid, fromRow(row))));
   }
 
   /// Active medications in list order (mirrors the old
   /// `selectAll("meds", where: "active = 1", orderBy: "order_int asc")`).
   static Future<List<Medication>> getAll() async {
-    final List<MedRow> rows = await (appDatabase.select(appDatabase.meds)
-          ..where((t) => t.active.equals(1))
-          ..orderBy([(t) => OrderingTerm(expression: t.orderInt)]))
-        .get();
+    final List<MedRow> rows =
+        await (appDatabase.select(appDatabase.meds)
+              ..where((t) => t.active.equals(1))
+              ..orderBy([(t) => OrderingTerm(expression: t.orderInt)]))
+            .get();
 
     return rows.map(fromRow).toList();
   }
@@ -71,9 +70,9 @@ abstract final class MedRepository {
   /// readable from the typed API. The medications table is tiny, so the max
   /// is computed client-side instead of through an aggregate query.
   static Future<int> nextOrderInt() async {
-    final List<MedRow> rows = await (appDatabase.select(appDatabase.meds)
-          ..where((t) => t.active.equals(1)))
-        .get();
+    final List<MedRow> rows = await (appDatabase.select(
+      appDatabase.meds,
+    )..where((t) => t.active.equals(1))).get();
 
     int maxOrderInt = -1;
     for (final MedRow row in rows) {
@@ -90,23 +89,23 @@ abstract final class MedRepository {
     await appDatabase
         .into(appDatabase.meds)
         .insert(
-              MedCompanion.insert(
-                uid: med.uid,
-                name: med.name,
-                dose: med.dose,
-                unit: med.unit.string,
-                notes: Value(med.notes),
-                color: Value(med.color),
-                favorite: Value(med.favorite ? 1 : 0),
-                active: Value(med.active ? 1 : 0),
-                orderInt: med.orderInt,
-              ),
-            );
+          MedCompanion.insert(
+            uid: med.uid,
+            name: med.name,
+            dose: med.dose,
+            unit: med.unit.string,
+            notes: Value(med.notes),
+            color: Value(med.color),
+            favorite: Value(med.favorite ? 1 : 0),
+            active: Value(med.active ? 1 : 0),
+            orderInt: med.orderInt,
+          ),
+        );
 
     // Autoincrement primary key is only known after the INSERT.
-    final MedRow? row = await (appDatabase.select(appDatabase.meds)
-          ..where((t) => t.uid.equals(med.uid)))
-        .getSingleOrNull();
+    final MedRow? row = await (appDatabase.select(
+      appDatabase.meds,
+    )..where((t) => t.uid.equals(med.uid))).getSingleOrNull();
 
     return row == null ? med : fromRow(row);
   }
@@ -114,30 +113,32 @@ abstract final class MedRepository {
   /// Updates the editable fields of an already-inserted medication. List
   /// position and soft-delete state are intentionally never clobbered here.
   static Future<void> update(Medication med) async {
-    await (appDatabase.update(appDatabase.meds)..where((t) => t.id.equals(med.id!))).write(
-          MedCompanion(
-            name: Value(med.name),
-            dose: Value(med.dose),
-            unit: Value(med.unit.string),
-            notes: Value(med.notes),
-            color: Value(med.color),
-          ),
-        );
+    await (appDatabase.update(
+      appDatabase.meds,
+    )..where((t) => t.id.equals(med.id!))).write(
+      MedCompanion(
+        name: Value(med.name),
+        dose: Value(med.dose),
+        unit: Value(med.unit.string),
+        notes: Value(med.notes),
+        color: Value(med.color),
+      ),
+    );
   }
 
   /// Toggles [favorite] on the medication identified by its uid.
   static Future<void> toggleFavorite(String uid, bool favorite) async {
-    await (appDatabase.update(appDatabase.meds)..where((t) => t.uid.equals(uid))).write(
-          MedCompanion(favorite: Value(favorite ? 1 : 0)),
-        );
+    await (appDatabase.update(appDatabase.meds)
+          ..where((t) => t.uid.equals(uid)))
+        .write(MedCompanion(favorite: Value(favorite ? 1 : 0)));
   }
 
   /// Soft-deletes a medication: event history is preserved, but the med
   /// leaves all lists and cannot be picked in reminders anymore.
   static Future<void> deactivate(String uid) async {
-    await (appDatabase.update(appDatabase.meds)..where((t) => t.uid.equals(uid))).write(
-          MedCompanion(active: Value(0)),
-        );
+    await (appDatabase.update(
+      appDatabase.meds,
+    )..where((t) => t.uid.equals(uid))).write(MedCompanion(active: Value(0)));
   }
 
   /// Persists a new list order after reordering in the UI.
@@ -167,8 +168,9 @@ abstract final class EventRepository {
 
     // Legacy releases sometimes stored the quantity as TEXT; tolerate both.
     final Object? rawQuantity = event.quantity;
-    final int quantity =
-        rawQuantity is int ? rawQuantity : int.parse(rawQuantity.toString());
+    final int quantity = rawQuantity is int
+        ? rawQuantity
+        : int.parse(rawQuantity.toString());
 
     return MedEvent(
       medication,
@@ -181,7 +183,7 @@ abstract final class EventRepository {
 
   /// All events joined with their medication, in chronological order.
   static Future<List<MedEvent>> getAllWithMedication() async {
-    final List<MedEvent> events = await _getJoined();
+    final List<MedEvent> events = List<MedEvent>.of(await _getJoined());
     events.sort((a, b) => a.datetime.compareTo(b.datetime));
     return events;
   }
@@ -191,13 +193,14 @@ abstract final class EventRepository {
   /// legacy `BETWEEN` on the ISO-8601 TEXT column: lexicographic order of
   /// those strings is identical to chronological order of datetimes.
   static Future<List<MedEvent>> forMonth(DateTime from, DateTime to) async {
-    final List<MedEvent> events = await _getJoined();
+    final List<MedEvent> events = List<MedEvent>.of(await _getJoined());
 
     events.sort((a, b) => a.datetime.compareTo(b.datetime));
 
     return events
         .where(
-          (event) => !event.datetime.isBefore(from) && !event.datetime.isAfter(to),
+          (event) =>
+              !event.datetime.isBefore(from) && !event.datetime.isAfter(to),
         )
         .toList();
   }
@@ -222,13 +225,13 @@ abstract final class EventRepository {
     await appDatabase
         .into(appDatabase.events)
         .insert(
-              EventCompanion.insert(
-                date: Value(event.datetime.toIso8601String()),
-                quantity: Value(event.quantity),
-                reason: Value(event.reason),
-                medUid: Value(event.medication.uid),
-              ),
-            );
+          EventCompanion.insert(
+            date: Value(event.datetime.toIso8601String()),
+            quantity: Value(event.quantity),
+            reason: Value(event.reason),
+            medUid: Value(event.medication.uid),
+          ),
+        );
   }
 
   /// Rewrites the event row identified by its primary key. Legacy rows that
@@ -243,28 +246,42 @@ abstract final class EventRepository {
     );
 
     if (event.id != null) {
-      await (appDatabase.update(appDatabase.events)..where((t) => t.id.equals(event.id!))).write(values);
+      await (appDatabase.update(
+        appDatabase.events,
+      )..where((t) => t.id.equals(event.id!))).write(values);
       return;
     }
 
     await (appDatabase.update(appDatabase.events)..where(
-        (t) => t.date.equals(event.datetime.toIso8601String()) & t.medUid.equals(event.medication.uid))).write(values);
+          (t) =>
+              t.date.equals(event.datetime.toIso8601String()) &
+              t.medUid.equals(event.medication.uid),
+        ))
+        .write(values);
   }
 
   /// Deletes the event row identified by its primary key, with the same
   /// legacy fallback as [update].
   static Future<void> delete(MedEvent event) async {
     if (event.id != null) {
-      await (appDatabase.delete(appDatabase.events)..where((t) => t.id.equals(event.id!))).go();
+      await (appDatabase.delete(
+        appDatabase.events,
+      )..where((t) => t.id.equals(event.id!))).go();
       return;
     }
 
     await (appDatabase.delete(appDatabase.events)..where(
-        (t) => t.date.equals(event.datetime.toIso8601String()) & t.medUid.equals(event.medication.uid))).go();
+          (t) =>
+              t.date.equals(event.datetime.toIso8601String()) &
+              t.medUid.equals(event.medication.uid),
+        ))
+        .go();
   }
 
   static Future<List<MedEvent>> _getJoined() async {
-    final List<EventRow> rows = await appDatabase.select(appDatabase.events).get();
+    final List<EventRow> rows = await appDatabase
+        .select(appDatabase.events)
+        .get();
     return _joinRows(rows);
   }
 
@@ -272,7 +289,7 @@ abstract final class EventRepository {
   /// without a matching medication are dropped (old INNER JOIN semantics).
   static Future<List<MedEvent>> _joinRows(List<EventRow> rows) async {
     if (rows.isEmpty) {
-      return const <MedEvent>[];
+      return <MedEvent>[];
     }
 
     final Map<String, Medication> medications = await MedRepository.allByUid();
@@ -305,9 +322,9 @@ abstract final class MoodRepository {
   }
 
   static Future<List<MoodEvent>> getAll() async {
-    final List<MoodRow> rows = await (appDatabase.select(appDatabase.moods)
-          ..orderBy([(t) => OrderingTerm(expression: t.date)]))
-        .get();
+    final List<MoodRow> rows = await (appDatabase.select(
+      appDatabase.moods,
+    )..orderBy([(t) => OrderingTerm(expression: t.date)])).get();
 
     return rows.map(fromRow).toList();
   }
@@ -316,12 +333,12 @@ abstract final class MoodRepository {
     await appDatabase
         .into(appDatabase.moods)
         .insert(
-              MoodCompanion.insert(
-                moodInt: Value(mood.mood.value),
-                mood: Value(mood.mood.string),
-                date: Value(mood.datetime.toIso8601String()),
-              ),
-            );
+          MoodCompanion.insert(
+            moodInt: Value(mood.mood.value),
+            mood: Value(mood.mood.string),
+            date: Value(mood.datetime.toIso8601String()),
+          ),
+        );
   }
 }
 
@@ -345,7 +362,9 @@ abstract final class ReminderRepository {
   }
 
   static Future<List<Reminder>> getAll() async {
-    final List<ReminderRow> rows = await appDatabase.select(appDatabase.reminders).get();
+    final List<ReminderRow> rows = await appDatabase
+        .select(appDatabase.reminders)
+        .get();
 
     return rows.map(fromRow).toList();
   }
@@ -361,16 +380,16 @@ abstract final class ReminderRepository {
       await appDatabase
           .into(appDatabase.reminders)
           .insert(
-                ReminderCompanion.insert(
-                  enabled: Value(reminder.enabled ? 1 : 0),
-                  recurrent: Value(reminder.recurrent ? 1 : 0),
-                  time: Value(reminder.time.toIso8601String()),
-                  days: reminder.days.isEmpty
-                      ? const Value.absent()
-                      : Value(jsonEncode(reminder.days)),
-                  medUid: Value(reminder.medUid),
-                ),
-              );
+            ReminderCompanion.insert(
+              enabled: Value(reminder.enabled ? 1 : 0),
+              recurrent: Value(reminder.recurrent ? 1 : 0),
+              time: Value(reminder.time.toIso8601String()),
+              days: reminder.days.isEmpty
+                  ? const Value.absent()
+                  : Value(jsonEncode(reminder.days)),
+              medUid: Value(reminder.medUid),
+            ),
+          );
 
       final QueryRow idRow = await appDatabase
           .customSelect('SELECT last_insert_rowid() AS id')
@@ -385,20 +404,24 @@ abstract final class ReminderRepository {
   /// Rewrites the reminder identified by its primary key (used for toggling
   /// [Reminder.enabled] and one-shot rescheduling of expired alarms).
   static Future<void> update(Reminder reminder) async {
-    await (appDatabase.update(appDatabase.reminders)..where((t) => t.id.equals(reminder.id!))).write(
-          ReminderCompanion(
-            enabled: Value(reminder.enabled ? 1 : 0),
-            recurrent: Value(reminder.recurrent ? 1 : 0),
-            time: Value(reminder.time.toIso8601String()),
-            days: reminder.days.isEmpty
-                ? const Value.absent()
-                : Value(jsonEncode(reminder.days)),
-            medUid: Value(reminder.medUid),
-          ),
-        );
+    await (appDatabase.update(
+      appDatabase.reminders,
+    )..where((t) => t.id.equals(reminder.id!))).write(
+      ReminderCompanion(
+        enabled: Value(reminder.enabled ? 1 : 0),
+        recurrent: Value(reminder.recurrent ? 1 : 0),
+        time: Value(reminder.time.toIso8601String()),
+        days: reminder.days.isEmpty
+            ? const Value.absent()
+            : Value(jsonEncode(reminder.days)),
+        medUid: Value(reminder.medUid),
+      ),
+    );
   }
 
   static Future<void> delete(int id) async {
-    await (appDatabase.delete(appDatabase.reminders)..where((t) => t.id.equals(id))).go();
+    await (appDatabase.delete(
+      appDatabase.reminders,
+    )..where((t) => t.id.equals(id))).go();
   }
 }

@@ -14,7 +14,6 @@ import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/pages/home.dart';
 import 'package:take_your_meds/pages/misc.dart';
 import 'package:take_your_meds/pages/reminders.dart';
-
 import 'package:take_your_meds/pages/summary.dart';
 import 'package:take_your_meds/widgets/navigation_bar.dart';
 
@@ -119,23 +118,52 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   int _selectedId = 0;
-  static final List<Widget> _pages = [
-    const HomePage(),
-    const SummaryPage(),
-    const RemindersPage(),
-    const MiscPage(),
-  ];
+  final Set<int> _loadedTabs = <int>{0};
+  final GlobalKey<SummaryPageState> _summaryKey = GlobalKey<SummaryPageState>();
+  final GlobalKey<RemindersPageState> _remindersKey =
+      GlobalKey<RemindersPageState>();
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = <Widget>[
+      const HomePage(),
+      SummaryPage(key: _summaryKey),
+      RemindersPage(key: _remindersKey),
+      const MiscPage(),
+    ];
+  }
 
   void change(int index) {
+    if (index == _selectedId) {
+      return;
+    }
+
     setState(() {
       _selectedId = index;
+      _loadedTabs.add(index);
     });
+
+    // Tab pages now stay alive (and keep scroll/selection state), so data that
+    // can change from another tab must be refreshed when the tab is revisited.
+    if (index == 1) {
+      _summaryKey.currentState?.refresh();
+    } else if (index == 2) {
+      _remindersKey.currentState?.reloadPage();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages.elementAt(_selectedId),
+      body: IndexedStack(
+        index: _selectedId,
+        children: <Widget>[
+          for (int i = 0; i < _pages.length; i++)
+            if (_loadedTabs.contains(i)) _pages[i] else const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: AppNavigationBar(
         currentIndex: _selectedId,
         onDestinationSelected: change,

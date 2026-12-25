@@ -32,6 +32,13 @@ class SummaryPageState extends State<SummaryPage> {
   late Future<List<MedEvent>> summary;
   bool addMoods = true;
 
+  /// Re-fetches events when the summary tab becomes active again.
+  void refresh() {
+    setState(() {
+      summary = EventRepository.getAllWithMedication();
+    });
+  }
+
   void showGraph() {
     Navigator.push(
       context,

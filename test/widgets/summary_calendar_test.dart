@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:take_your_meds/common/enums/unit.dart';
+import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
@@ -16,11 +19,18 @@ class _FixtureAssetLoader extends AssetLoader {
       'month': 'Month',
       'week': 'Week',
       'expand_summary': 'Expand summary for current day',
+      'del_event_title': 'Delete event?',
+      'del_event': 'Delete {}x {} of {} at {}?',
+      'cancel': 'Cancel',
+      'delete': 'Delete',
     };
   }
 }
 
-Future<void> _pumpCalendar(WidgetTester tester) async {
+Future<void> _pumpCalendar(
+  WidgetTester tester, {
+  List<MedEvent> medEvents = const <MedEvent>[],
+}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   await EasyLocalization.ensureInitialized();
 
@@ -36,7 +46,7 @@ Future<void> _pumpCalendar(WidgetTester tester) async {
           localizationsDelegates: context.localizationDelegates,
           theme: buildAppTheme(lightColorScheme),
           home: Scaffold(
-            body: SummaryCalendar(medEvents: const [], removeEvent: (_, _) {}),
+            body: SummaryCalendar(medEvents: medEvents, removeEvent: (_, _) {}),
           ),
         ),
       ),
@@ -102,6 +112,57 @@ void main() {
         });
         expect(find.text(monthLabel), findsOneWidget);
       }
+    },
+  );
+
+  testWidgets('refreshes the day events when new events are supplied', (
+    WidgetTester tester,
+  ) async {
+    await _pumpCalendar(tester);
+    expect(find.text('Med A'), findsNothing);
+
+    final Medication medication = Medication(
+      'Med A',
+      500,
+      Unit.mg,
+      '/',
+      'uid-1',
+    );
+    final MedEvent event = MedEvent(medication, 1, DateTime.now(), 'reason');
+
+    await _pumpCalendar(tester, medEvents: <MedEvent>[event]);
+
+    expect(find.text('Med A'), findsOneWidget);
+  });
+
+  testWidgets(
+    'deleting an event updates both the day list and calendar marker',
+    (WidgetTester tester) async {
+      final Medication medication = Medication(
+        'Med A',
+        500,
+        Unit.mg,
+        '/',
+        'uid-1',
+      );
+      final MedEvent event = MedEvent(medication, 1, DateTime.now(), 'reason');
+
+      await _pumpCalendar(tester, medEvents: <MedEvent>[event]);
+
+      final Finder marker = find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Semantics && widget.properties.label == '1 event',
+      );
+      expect(find.text('Med A'), findsOneWidget);
+      expect(marker, findsOneWidget);
+
+      await tester.longPress(find.text('Med A'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Med A'), findsNothing);
+      expect(marker, findsNothing);
     },
   );
 }

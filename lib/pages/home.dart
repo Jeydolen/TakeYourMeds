@@ -37,6 +37,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: "home_add_med_fab",
         tooltip: "add_med".tr(),
         onPressed: addMed,
         child: const Icon(Icons.add),

@@ -124,16 +124,22 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       MaterialPageRoute(builder: (_) => SummaryPresentationPage(event: value)),
     );
 
-    if (result != null) {
+    if (result != null && mounted) {
+      final MedEvent updated = result;
       // Replacing old value with new event
-      medEvents[medEvents.indexOf(value)] = result;
+      final int index = medEvents.indexOf(value);
+      if (index != -1) {
+        setState(() {
+          medEvents[index] = updated;
+          _rebuildEventsByDay();
+        });
+      }
 
       // Keeping the per-day index and the list below in sync
-      _rebuildEventsByDay();
       _refreshSelectedEvents();
 
       // Saving new list
-      widget.removeEvent(result, value);
+      widget.removeEvent(updated, value);
     }
 
     return result;
@@ -159,12 +165,15 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       builder: (_) => dialog,
     );
 
-    if (doRemove == true) {
-      // Removing event from list
-      medEvents.remove(event);
+    if (doRemove == true && mounted) {
+      // Removing event from list and rebuilding the calendar so its event
+      // markers disappear immediately.
+      setState(() {
+        medEvents.remove(event);
+        _rebuildEventsByDay();
+      });
 
       // Keeping the per-day index and the list below in sync
-      _rebuildEventsByDay();
       _refreshSelectedEvents();
 
       // Saving new list
@@ -194,6 +203,17 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     _rebuildEventsByDay();
     _selectedDay = _focusedDay;
     _selectedEvents = ValueNotifier(_getEventsForDay(_selectedDay!));
+  }
+
+  @override
+  void didUpdateWidget(covariant SummaryCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (!identical(oldWidget.medEvents, widget.medEvents)) {
+      medEvents = widget.medEvents;
+      _rebuildEventsByDay();
+      _refreshSelectedEvents();
+    }
   }
 
   @override
