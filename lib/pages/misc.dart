@@ -29,14 +29,10 @@ class MiscPageState extends State<MiscPage> {
     // Alarms + mood tracker
     return Scaffold(
       key: key,
-      appBar: AppBar(
-        title: const Text("misc").tr(),
-      ),
+      appBar: AppBar(title: const Text("misc").tr()),
       body: ListView(
-        children: const [
-          MoodsWidget(),
-          ImportExportWidget(),
-        ],
+        padding: const EdgeInsets.only(bottom: 16),
+        children: const [MoodsWidget(), ImportExportWidget()],
       ),
     );
   }

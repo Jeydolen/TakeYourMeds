@@ -78,7 +78,7 @@ void main() {
 
     // ...and one button per export format.
     expect(
-      find.byType(ElevatedButton),
+      find.byType(FilledButton),
       findsNWidgets(SupportedFormats.values.length),
     );
   });

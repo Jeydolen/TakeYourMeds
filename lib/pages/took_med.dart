@@ -35,7 +35,7 @@ class TookMedPageState extends State<TookMedPage> {
   @override
   Widget build(BuildContext context) {
     if (meds == null) {
-      return const CircularProgressIndicator();
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return MedsList(medications: meds ?? []);

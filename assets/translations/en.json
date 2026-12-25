@@ -65,6 +65,8 @@
   "med_reminder": "Take your medication reminder",
   "reminder_take": "You should take your {}",
   "summary_contains_mood": "Add mood to summary",
+  "graphs": "Graphs",
+  "edit": "Edit",
   "medication": "medication",
   "invalid_format": "This file uses an invalid format",
   "aborted": "Operation aborted !",

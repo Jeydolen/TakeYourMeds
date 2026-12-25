@@ -54,31 +54,21 @@ class EventListState extends State<EventList> {
     List<Widget> evts = [];
     for (MedEvent event in medEvents) {
       Medication eventMed = event.medication;
-      var widget = Container(
-        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-        // child: Theme(
-        //   data: ThemeData(
-        //     highlightColor: const Color(0xFFFF0000)..withValues(alpha: .5),
-        //   ),
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      evts.add(
+        Card(
+          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          child: ListTile(
+            onTap: () => showEvent(event),
+            onLongPress: () => deleteEvent(event),
+            leading: const Icon(Icons.medication_outlined),
+            title: Text(eventMed.name),
+            subtitle: Text(
+              '${event.quantity}x ${eventMed.dose} ${eventMed.unit}',
+            ),
+            trailing: Text(event.time),
           ),
-          tileColor: Theme.of(context).colorScheme.surface,
-          onTap: () => showEvent(event),
-          onLongPress: () => deleteEvent(event),
-          title: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(eventMed.name),
-              Text('${event.quantity}x ${eventMed.dose} ${eventMed.unit}'),
-              Text(event.time),
-            ],
-          ),
-          // ),
         ),
       );
-      evts.add(widget);
     }
 
     return evts;
@@ -105,15 +95,22 @@ class EventListState extends State<EventList> {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text("ordered_by").tr(args: [order.name.tr()]),
-            TextButton(
+            Text(
+              "ordered_by".tr(args: [order.name.tr()]),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            IconButton(
+              tooltip: "ordered_by".tr(args: [order.next().name.tr()]),
               onPressed: changeOrder,
-              child: const Icon(Icons.view_timeline),
+              icon: const Icon(Icons.view_timeline),
             ),
           ],
         ),

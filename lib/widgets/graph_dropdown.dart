@@ -25,53 +25,30 @@ class GraphDropdown extends StatefulWidget {
 class GraphDropdownState extends State<GraphDropdown> {
   late int selectedYear;
   late Month selectedMonth;
-  late List<DropdownMenuItem> yearItems;
-  late List<DropdownMenuItem> monthItems;
+  late List<int> years;
 
   @override
   void initState() {
     super.initState();
 
-    init();
-  }
+    final DateTime now = DateTime.now();
+    selectedYear = now.year;
+    selectedMonth = Month.values[now.month - 1];
 
-  void init() {
-    List<MedEvent> medEvents = widget.events;
-    if (medEvents.isEmpty) {
+    if (widget.events.isEmpty) {
+      years = <int>[now.year];
       return;
     }
 
     // medEvents are sorted by date in getMedEvents()
-    DateTime firstDate = medEvents[0].datetime;
-    int lastYear = medEvents[medEvents.length - 1].datetime.year;
-
-    List<DropdownMenuItem> yearItems = [];
-    for (int i = firstDate.year; i <= lastYear; i++) {
-      yearItems.add(DropdownMenuItem(
-        value: i,
-        child: Text(i.toString()),
-      ));
-    }
-
-    List<DropdownMenuItem> monthItems = [];
-    for (Month month in Month.values) {
-      monthItems.add(DropdownMenuItem(
-        value: month,
-        child: Text(month.string.tr().capitalize()),
-      ));
-    }
-
-    DateTime now = DateTime.now();
-
-    setState(() {
-      selectedYear = now.year;
-      selectedMonth = Month.values[now.month - 1];
-      this.yearItems = yearItems;
-      this.monthItems = monthItems;
-    });
+    final DateTime firstDate = widget.events[0].datetime;
+    final int lastYear = widget.events[widget.events.length - 1].datetime.year;
+    final int firstYear = firstDate.year < now.year ? firstDate.year : now.year;
+    final int finalYear = lastYear > now.year ? lastYear : now.year;
+    years = <int>[for (int year = firstYear; year <= finalYear; year++) year];
   }
 
-  void changeMonth(dynamic month) {
+  void changeMonth(Month month) {
     setState(() {
       selectedMonth = month;
     });
@@ -80,7 +57,7 @@ class GraphDropdownState extends State<GraphDropdown> {
     widget.update(month: month);
   }
 
-  void changeYear(dynamic year) {
+  void changeYear(int year) {
     setState(() {
       selectedYear = year;
     });
@@ -91,33 +68,54 @@ class GraphDropdownState extends State<GraphDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    return widget.events.isEmpty
-        ? const SizedBox()
-        : Column(
-            children: [
-              Row(
-                children: [
-                  Text("${"year".tr()}:"),
-                  const SizedBox(width: 20),
-                  DropdownButton(
-                    items: yearItems,
-                    value: selectedYear,
-                    onChanged: changeYear,
+    if (widget.events.isEmpty) {
+      return const SizedBox();
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: DropdownMenu<int>(
+            initialSelection: selectedYear,
+            expandedInsets: EdgeInsets.zero,
+            label: Text("year".tr()),
+            dropdownMenuEntries: years
+                .map(
+                  (year) => DropdownMenuEntry<int>(
+                    value: year,
+                    label: year.toString(),
                   ),
-                ],
-              ),
-              Row(
-                children: [
-                  Text("${"month".tr()}:"),
-                  const SizedBox(width: 20),
-                  DropdownButton(
-                    items: monthItems,
-                    value: selectedMonth,
-                    onChanged: changeMonth,
+                )
+                .toList(),
+            onSelected: (int? year) {
+              if (year != null) {
+                changeYear(year);
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: DropdownMenu<Month>(
+            initialSelection: selectedMonth,
+            expandedInsets: EdgeInsets.zero,
+            label: Text("month".tr().capitalize()),
+            dropdownMenuEntries: Month.values
+                .map(
+                  (month) => DropdownMenuEntry<Month>(
+                    value: month,
+                    label: month.string.tr().capitalize(),
                   ),
-                ],
-              ),
-            ],
-          );
+                )
+                .toList(),
+            onSelected: (Month? month) {
+              if (month != null) {
+                changeMonth(month);
+              }
+            },
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -158,10 +158,7 @@ class SummaryPageState extends State<SummaryPage> {
     convertTo(SupportedFormats.values[doExport], doShare);
   }
 
-  Future<void> removeEvent(
-    MedEvent diffEvent,
-    MedEvent? previousEvent,
-  ) async {
+  Future<void> removeEvent(MedEvent diffEvent, MedEvent? previousEvent) async {
     // Edit: rewrite the event row identified by its primary key (falls back
     // to date + medication for legacy rows that were never re-inserted).
     if (previousEvent != null) {
@@ -191,25 +188,29 @@ class SummaryPageState extends State<SummaryPage> {
             removeEvent: removeEvent,
           );
         } else if (snapshot.hasError) {
-          widget = Text('${snapshot.error}');
+          widget = Center(child: Text('${snapshot.error}'));
         } else {
-          return const Center(child: CircularProgressIndicator());
+          widget = const Center(child: CircularProgressIndicator());
         }
 
         return Scaffold(
           appBar: AppBar(
+            title: Text("summary".tr()),
             actions: [
-              ElevatedButton(
+              IconButton(
+                tooltip: "graphs".tr(),
                 onPressed: showGraph,
-                child: const Icon(Icons.bar_chart),
+                icon: const Icon(Icons.bar_chart),
               ),
-              ElevatedButton(
+              IconButton(
+                tooltip: "export_summary".tr(),
                 onPressed: () => showExportDialog(false),
-                child: const Icon(Icons.save),
+                icon: const Icon(Icons.save),
               ),
-              ElevatedButton(
+              IconButton(
+                tooltip: "share".tr(),
                 onPressed: () => showExportDialog(true),
-                child: const Icon(Icons.share),
+                icon: const Icon(Icons.share),
               ),
             ],
           ),

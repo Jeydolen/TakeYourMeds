@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:take_your_meds/widgets/last_med_taken.dart';
 import 'package:take_your_meds/widgets/clock_button.dart';
@@ -29,16 +30,14 @@ class _HomePageState extends State<HomePage> {
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [ClockButton(rebuild), LastMedTaken(key: key)],
+          children: [
+            ClockButton(rebuild),
+            LastMedTaken(key: key),
+          ],
         ),
       ),
-      floatingActionButton: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          side: const BorderSide(color: Colors.grey, width: 1),
-          shape: const CircleBorder(),
-          padding: const EdgeInsets.all(15),
-          minimumSize: const Size(100, 60),
-        ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: "add_med".tr(),
         onPressed: addMed,
         child: const Icon(Icons.add),
       ),

@@ -25,6 +25,7 @@ class _FixtureAssetLoader extends AssetLoader {
       'del_med_title': 'Delete {}?',
       'del_med': 'Are you sure you want to delete this medication?',
       'cancel': 'Cancel',
+      'edit': 'Edit',
       'delete': 'Delete',
       'del_favorite_title': 'Remove favorite?',
       'del_favorite': 'Remove {} from your favorites?',

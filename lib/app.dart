@@ -1,6 +1,6 @@
 import 'dart:developer';
 
-import 'package:material_ui/material_ui.dart' hide NavigationBar, Notification;
+import 'package:material_ui/material_ui.dart' hide Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 
@@ -118,7 +118,7 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  static int selectedId = 0;
+  int _selectedId = 0;
   static final List<Widget> _pages = [
     const HomePage(),
     const SummaryPage(),
@@ -128,15 +128,18 @@ class _AppState extends State<App> {
 
   void change(int index) {
     setState(() {
-      selectedId = index;
+      _selectedId = index;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages.elementAt(selectedId),
-      bottomNavigationBar: NavigationBar(onClick: change),
+      body: _pages.elementAt(_selectedId),
+      bottomNavigationBar: AppNavigationBar(
+        currentIndex: _selectedId,
+        onDestinationSelected: change,
+      ),
     );
   }
 }

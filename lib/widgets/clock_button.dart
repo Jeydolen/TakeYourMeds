@@ -53,10 +53,11 @@ class _ClockButtonState extends State<ClockButton> {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
+    return FilledButton.tonal(
+      style: FilledButton.styleFrom(
         textStyle: TextStyle(fontSize: MediaQuery.of(context).size.width / 10),
         minimumSize: const Size(100, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       ),
       onPressed: takeMed,
       child: Text(DateFormat.Hms().format(_now)),
