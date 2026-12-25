@@ -13,6 +13,20 @@ import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 
+/// Allows digits with at most one decimal separator (`.` or `,`) for dose
+/// fields, so keyboards without a dot key (e.g. French AZERTY) still work.
+class _DecimalDoseInputFormatter extends TextInputFormatter {
+  static final RegExp _pattern = RegExp(r'^\d*[.,]?\d*$');
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return _pattern.hasMatch(newValue.text) ? newValue : oldValue;
+  }
+}
+
 class AddMedPage extends StatefulWidget {
   const AddMedPage({super.key});
 
@@ -38,7 +52,7 @@ class AddMedPageState extends State<AddMedPage> {
     final Medication inserted = await MedRepository.insert(
       Medication(
         formData["name"] as String,
-        formData["dose"] as int,
+        formData["dose"] as double,
         dropdownValue,
         (formData["notes"] as String?) ?? "",
         const Uuid().v4(),
@@ -90,19 +104,32 @@ class AddMedPageState extends State<AddMedPage> {
 
       Widget formField;
       if (field != "unit") {
+        final bool isDose = f == Field.dose;
         formField = TextFormField(
           initialValue: field == "notes" ? "/" : null,
           keyboardType: f.inputType,
           decoration: InputDecoration(labelText: field.tr().capitalize()),
-          validator: (String? value) => (value == null || value.isEmpty)
-              ? "enter_field".tr(args: [field.tr()])
-              : null,
-          inputFormatters: f.inputType == TextInputType.number
+          validator: (String? value) {
+            if (value == null || value.isEmpty) {
+              return "enter_field".tr(args: [field.tr()]);
+            }
+            if (isDose && Medication.parseDose(value) == null) {
+              return "enter_field".tr(args: [field.tr()]);
+            }
+            return null;
+          },
+          inputFormatters: isDose
+              ? <TextInputFormatter>[_DecimalDoseInputFormatter()]
+              : f.inputType == TextInputType.number
               ? <TextInputFormatter>[
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
                 ]
               : null,
           onSaved: (String? value) {
+            if (isDose) {
+              formData[field] = Medication.parseDose(value)!;
+              return;
+            }
             if (f.inputType == TextInputType.number) {
               formData[field] = int.tryParse(value!);
               return;

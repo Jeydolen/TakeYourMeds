@@ -58,7 +58,7 @@ class TookMedPresentationPageState extends State<TookMedPresentationPage> {
           Text("med_name".tr(args: [med.name]), style: textTheme.bodyLarge),
           const SizedBox(height: 16),
           Text(
-            "med_dosage".tr(args: [med.dose.toString(), tr(med.unit.string)]),
+            "med_dosage".tr(args: [med.formattedDose, tr(med.unit.string)]),
             style: textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),

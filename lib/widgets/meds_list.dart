@@ -193,7 +193,7 @@ class MedsListState extends State<MedsList> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  "${element.dose} ${element.unit.string.tr()}",
+                  "${element.formattedDose} ${element.unit.string.tr()}",
                   style: textTheme.bodyMedium?.copyWith(color: foregroundColor),
                 ),
               ],
