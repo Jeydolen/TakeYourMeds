@@ -179,9 +179,12 @@ class ReminderListState extends State<ReminderList> {
                 ),
               )
             : null,
-        trailing: Switch(
-          value: isSwitched,
-          onChanged: (value) => switchSave(value, element),
+        trailing: Semantics(
+          label: "toggle_reminder".tr(),
+          child: Switch(
+            value: isSwitched,
+            onChanged: (value) => switchSave(value, element),
+          ),
         ),
       ),
     );

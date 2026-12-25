@@ -260,28 +260,34 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TextButton(
-                  onPressed: () {
-                    gotoDate(dayBefore);
-                  },
-                  child: Row(
-                    children: [
-                      const Icon(Icons.arrow_back),
-                      const SizedBox(width: 8),
-                      Text(dateToString(dayBefore)),
-                    ],
+                Tooltip(
+                  message: "previous_day".tr(),
+                  child: TextButton(
+                    onPressed: () {
+                      gotoDate(dayBefore);
+                    },
+                    child: Row(
+                      children: [
+                        const Icon(Icons.arrow_back),
+                        const SizedBox(width: 8),
+                        Text(dateToString(dayBefore)),
+                      ],
+                    ),
                   ),
                 ),
-                TextButton(
-                  onPressed: () {
-                    gotoDate(dayAfter);
-                  },
-                  child: Row(
-                    children: [
-                      Text(dateToString(dayAfter)),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward),
-                    ],
+                Tooltip(
+                  message: "next_day".tr(),
+                  child: TextButton(
+                    onPressed: () {
+                      gotoDate(dayAfter);
+                    },
+                    child: Row(
+                      children: [
+                        Text(dateToString(dayAfter)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward),
+                      ],
+                    ),
                   ),
                 ),
               ],

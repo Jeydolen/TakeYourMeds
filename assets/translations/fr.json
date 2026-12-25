@@ -111,5 +111,13 @@
   "del_favorite_title": "Supprimer le favori ?",
   "del_favorite": "Voulez-vous vraiment supprimer le favori ?\nMédicament : {}",
   "select_path": "Veuillez sélectionner un chemin pour votre fichier",
-  "reminder": "Rappel"
+  "reminder": "Rappel",
+  "add_favorite": "Ajouter aux favoris",
+  "remove_favorite": "Retirer des favoris",
+  "remove_medication": "Supprimer le médicament",
+  "reorder_medication": "Glisser pour réordonner",
+  "select_time": "Changer l'heure",
+  "previous_day": "Jour précédent",
+  "next_day": "Jour suivant",
+  "toggle_reminder": "Activer ou désactiver le rappel"
 }

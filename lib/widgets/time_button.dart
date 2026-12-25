@@ -26,29 +26,32 @@ class TimeButtonState extends State<TimeButton> {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: () async {
-        TimeOfDay? tod = await showTimePicker(
-          context: context,
-          initialTime: TimeOfDay.fromDateTime(now),
-        );
-
-        if (tod != null) {
-          DateTime newTime = DateTime(
-            now.year,
-            now.month,
-            now.day,
-            tod.hour,
-            tod.minute,
+    return Tooltip(
+      message: "select_time".tr(),
+      child: OutlinedButton(
+        onPressed: () async {
+          TimeOfDay? tod = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay.fromDateTime(now),
           );
 
-          widget.onPressed(newTime);
-          setState(() {
-            now = newTime;
-          });
-        }
-      },
-      child: Text(DateFormat.Hm().format(now)),
+          if (tod != null) {
+            DateTime newTime = DateTime(
+              now.year,
+              now.month,
+              now.day,
+              tod.hour,
+              tod.minute,
+            );
+
+            widget.onPressed(newTime);
+            setState(() {
+              now = newTime;
+            });
+          }
+        },
+        child: Text(DateFormat.Hm().format(now)),
+      ),
     );
   }
 }

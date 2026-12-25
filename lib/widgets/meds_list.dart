@@ -202,19 +202,32 @@ class MedsListState extends State<MedsList> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
+                  tooltip:
+                      (element.favorite ? "remove_favorite" : "add_favorite")
+                          .tr(),
                   icon: Icon(
                     element.favorite ? Icons.star : Icons.star_outline,
                   ),
                   color: foregroundColor,
                   onPressed: () => updateFavorite(element),
                 ),
-                IconButton(
-                  icon: Icon(
-                    edit ? Icons.delete : Icons.drag_handle,
-                    color: foregroundColor,
+                if (edit)
+                  IconButton(
+                    tooltip: "remove_medication".tr(),
+                    icon: Icon(Icons.delete, color: foregroundColor),
+                    onPressed: () => onClick(element),
+                  )
+                else
+                  Tooltip(
+                    message: "reorder_medication".tr(),
+                    child: Semantics(
+                      label: "reorder_medication".tr(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Icon(Icons.drag_handle, color: foregroundColor),
+                      ),
+                    ),
                   ),
-                  onPressed: edit ? () => onClick(element) : () {},
-                ),
               ],
             ),
           ),

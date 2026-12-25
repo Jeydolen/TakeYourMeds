@@ -111,5 +111,13 @@
   "del_favorite_title": "Delete favorite ?",
   "del_favorite": "Do you really want to delete this favorite ?\nMedication: {}",
   "select_path": "Please select a path for your file",
-  "reminder": "Reminder"
+  "reminder": "Reminder",
+  "add_favorite": "Add to favorites",
+  "remove_favorite": "Remove from favorites",
+  "remove_medication": "Delete medication",
+  "reorder_medication": "Drag to reorder",
+  "select_time": "Change time",
+  "previous_day": "Previous day",
+  "next_day": "Next day",
+  "toggle_reminder": "Enable or disable reminder"
 }
