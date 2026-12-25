@@ -1,24 +1,19 @@
-import 'dart:io';
 import 'dart:convert';
-
-import 'package:path/path.dart' show join;
+import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-
+import 'package:take_your_meds/common/export_service.dart';
 import 'package:take_your_meds/common/med_event.dart';
-import 'package:take_your_meds/common/mediastore.dart';
 import 'package:take_your_meds/common/mood_event.dart';
-import 'package:take_your_meds/common/file_handler.dart';
 import 'package:take_your_meds/common/enums/supported_formats.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/pages/graphs.dart';
 
 import 'package:take_your_meds/widgets/export_dialog.dart';
+import 'package:take_your_meds/widgets/export_feedback.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
 class SummaryPage extends StatefulWidget {
@@ -43,43 +38,6 @@ class SummaryPageState extends State<SummaryPage> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const GraphsPage()),
-    );
-  }
-
-  Future<String> buildPath(String format) async {
-    // Replace spaces and ":" because Windows is shit
-    String now = DateTime.now()
-        .toString()
-        .replaceAll(" ", "_")
-        .replaceAll(":", "-");
-    Directory? pDir = await getApplicationDocumentsDirectory();
-
-    if (!await pDir.exists()) {
-      await pDir.create(recursive: true);
-    }
-
-    String fullPath = join(pDir.path, "${now}_summary.$format");
-    return fullPath;
-  }
-
-  void saveData(String data, String format) async {
-    String fullPath = await buildPath(format);
-    FileHandler.saveToPath(fullPath, data);
-
-    if (Platform.isAndroid) {
-      MediaStore.addItem(
-        file: File(fullPath),
-        name: "${DateTime.now().toString()}_summary.$format",
-      );
-    }
-  }
-
-  void shareData(String data, String format) async {
-    String fullPath = await buildPath(format);
-
-    File(fullPath).writeAsString(data);
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(fullPath)], subject: "My summary export"),
     );
   }
 
@@ -111,13 +69,15 @@ class SummaryPageState extends State<SummaryPage> {
     return data;
   }
 
-  void convertTo(SupportedFormats format, bool doShare) async {
+  Future<void> convertTo(SupportedFormats format, bool doShare) async {
     List<MedEvent> eventList = await summary;
     List<MoodEvent> moodList = [];
     if (addMoods) {
       moodList = await MoodRepository.getAll();
     }
 
+    final String data;
+    final String mimeType;
     switch (format) {
       case SupportedFormats.json:
         {
@@ -129,17 +89,42 @@ class SummaryPageState extends State<SummaryPage> {
           // Medication data
           json["meds"] = (eventList.map((e) => e.toJson()).toList());
 
-          String data = jsonEncode(json);
-          doShare ? shareData(data, "json") : saveData(data, "json");
+          data = jsonEncode(json);
+          mimeType = "application/json";
           break;
         }
 
       case SupportedFormats.csv:
         {
-          String data = buildCSV(eventList, moodList);
-          doShare ? shareData(data, "csv") : saveData(data, "csv");
+          data = buildCSV(eventList, moodList);
+          mimeType = "text/csv";
           break;
         }
+    }
+
+    final Uint8List bytes = Uint8List.fromList(utf8.encode(data));
+    final String fileName = ExportService.summaryFileName(format.name);
+    final List<String> extensions = [format.name];
+
+    final ExportResult result = doShare
+        ? await ExportService.shareBytes(
+            fileName: fileName,
+            bytes: bytes,
+            mimeType: mimeType,
+            subject: "My summary export",
+            dialogTitle: "select_path".tr(),
+            allowedExtensions: extensions,
+          )
+        : await ExportService.exportBytes(
+            fileName: fileName,
+            bytes: bytes,
+            mimeType: mimeType,
+            dialogTitle: "select_path".tr(),
+            allowedExtensions: extensions,
+          );
+
+    if (mounted) {
+      showExportResultSnackBar(context, result);
     }
   }
 

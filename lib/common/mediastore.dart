@@ -8,9 +8,18 @@ import 'package:flutter/services.dart';
 class MediaStore {
   static const _channel = MethodChannel("com.jeydolen.take_your_meds");
 
-  static Future<void> addItem(
-      {required File file, required String name}) async {
-    await _channel.invokeMethod('addItem', {'path': file.path, 'name': name});
+  /// Opens the Android "create document" picker and copies [file] to the
+  /// location chosen by the user. Returns true when the file was saved, false
+  /// when the user canceled or permission was denied.
+  static Future<bool> addItem({
+    required File file,
+    required String name,
+  }) async {
+    final dynamic result = await _channel.invokeMethod('addItem', {
+      'path': file.path,
+      'name': name,
+    });
+    return result == true;
   }
 
   static Future<dynamic> importItem() async {
