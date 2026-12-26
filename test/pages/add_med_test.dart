@@ -31,6 +31,7 @@ class _FixtureAssetLoader extends AssetLoader {
       'choose_color': 'Choose a color',
       'submit': 'Submit',
       'cancel': 'Cancel',
+      'enter_field': 'Please enter {}',
     };
   }
 }
@@ -58,7 +59,98 @@ Future<void> _pumpAddMed(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Finder _fieldWithLabel(String label) {
+  return find.byWidgetPredicate(
+    (Widget widget) =>
+        widget is TextField && widget.decoration?.labelText == label,
+  );
+}
+
+String _fieldText(WidgetTester tester, Finder field) {
+  return tester.widget<TextField>(field).controller!.text;
+}
+
 void main() {
+  testWidgets('dose field uses a decimal keyboard and accepts dot and comma', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAddMed(tester);
+
+    final Finder dose = _fieldWithLabel('Dose');
+    expect(
+      tester.widget<TextField>(dose).keyboardType,
+      const TextInputType.numberWithOptions(decimal: true),
+    );
+
+    await tester.enterText(dose, '2,5');
+    expect(_fieldText(tester, dose), '2,5');
+
+    await tester.enterText(dose, '2.5');
+    expect(_fieldText(tester, dose), '2.5');
+  });
+
+  testWidgets('dose input rejects letters, signs and multiple separators', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAddMed(tester);
+
+    final Finder dose = _fieldWithLabel('Dose');
+    await tester.enterText(dose, '2,5');
+
+    for (final String invalid in <String>[
+      '2,5,3',
+      '2.5.3',
+      'abc',
+      '-2',
+      '2e3',
+    ]) {
+      await tester.enterText(dose, invalid);
+      expect(
+        _fieldText(tester, dose),
+        '2,5',
+        reason: '"$invalid" should be rejected by the input formatter',
+      );
+    }
+  });
+
+  testWidgets('decimal dose is validated and saved as a double', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAddMed(tester);
+
+    await tester.enterText(_fieldWithLabel('Name'), 'Aspirine');
+    await tester.enterText(_fieldWithLabel('Dose'), '2,5');
+    await tester.pump();
+
+    final FormState form = tester.state<FormState>(find.byType(Form));
+    expect(form.validate(), isTrue);
+
+    form.save();
+
+    final AddMedPageState page = tester.state<AddMedPageState>(
+      find.byType(AddMedPage),
+    );
+    expect(page.formData['dose'], 2.5);
+    expect(page.formData['dose'], isA<double>());
+    expect(page.formData['name'], 'Aspirine');
+  });
+
+  testWidgets('a lone decimal separator is rejected by the validator', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAddMed(tester);
+
+    await tester.enterText(_fieldWithLabel('Name'), 'Aspirine');
+    await tester.enterText(_fieldWithLabel('Dose'), '.');
+    await tester.pump();
+
+    final FormState form = tester.state<FormState>(find.byType(Form));
+    expect(form.validate(), isFalse);
+
+    await tester.pump();
+    expect(find.text('Please enter dose'), findsOneWidget);
+  });
+
   testWidgets('color picker button spans the form on wide screens', (
     WidgetTester tester,
   ) async {
