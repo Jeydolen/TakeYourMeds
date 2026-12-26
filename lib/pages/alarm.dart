@@ -110,7 +110,7 @@ class AlarmState extends State<Alarm> {
         Text("med_name".tr(args: [med!.name]), style: textTheme.bodyLarge),
         const SizedBox(height: 12),
         Text(
-          "med_dosage".tr(args: ["${med!.dose}", tr(med!.unit.string)]),
+          "med_dosage".tr(args: [med!.formattedDose, tr(med!.unit.string)]),
           style: textTheme.bodyLarge,
         ),
         const SizedBox(height: 12),

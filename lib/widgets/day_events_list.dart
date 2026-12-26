@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/widgets/medication_color_drop.dart';
 
 /// The events registered for the day selected in [SummaryCalendar], as
@@ -41,8 +42,8 @@ class DayEventsList extends StatelessWidget {
               leading: MedicationColorDrop(color: event.medication.color),
               title: Text(event.medication.name),
               subtitle: Text(
-                '${event.quantity}x ${event.medication.dose} '
-                '${event.medication.unit}',
+                '${event.quantity}x ${event.medication.formattedDose} '
+                '${event.medication.unit.string}',
               ),
               trailing: Text(event.time),
             ),

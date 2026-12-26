@@ -22,7 +22,10 @@ class Meds extends Table {
   TextColumn get uid => text()();
 
   TextColumn get name => text()();
-  IntColumn get dose => integer()();
+
+  /// Prescribed dose. Stored as REAL so fractional amounts (e.g. 2.5 mg)
+  /// survive round-trips; legacy INTEGER values migrate transparently.
+  RealColumn get dose => real()();
   TextColumn get unit => text()();
   TextColumn get notes => text().nullable()();
 
@@ -100,11 +103,9 @@ class Reminders extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
-  /// Keep at `1`: the previous sqflite releases already wrote `user_version = 1`,
-  /// so installed databases open without migrations. Bump only when adding new
-  /// schema elements together with a [MigrationStrategy].
+  /// Version 2 turns `meds.dose` from INTEGER into REAL for decimal doses.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// Reconciles database files created before this refactor. Those installs
   /// never went through drift-compatible versioning (`user_version = 0`), so
@@ -114,7 +115,14 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (migrator, fromVersion, toVersion) async {
-          await migrator.createAll();
+          if (fromVersion < 1) {
+            await migrator.createAll();
+          }
+          if (fromVersion < 2) {
+            // Rebuild `meds` with the REAL dose column and copy every row
+            // across; SQLite converts the old INTEGER values to REAL.
+            await migrator.alterTable(TableMigration(meds));
+          }
         },
       );
 }

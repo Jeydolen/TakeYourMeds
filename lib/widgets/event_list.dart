@@ -64,7 +64,7 @@ class EventListState extends State<EventList> {
             leading: MedicationColorDrop(color: eventMed.color),
             title: Text(eventMed.name),
             subtitle: Text(
-              '${event.quantity}x ${eventMed.dose} ${eventMed.unit}',
+              '${event.quantity}x ${eventMed.formattedDose} ${eventMed.unit.string}',
             ),
             trailing: Text(event.time),
           ),

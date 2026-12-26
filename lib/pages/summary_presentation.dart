@@ -99,7 +99,7 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
             "med_dosage_unit".tr(
               args: [
                 event.quantity.toString(),
-                eventMed.dose.toString(),
+                eventMed.formattedDose,
                 eventMed.unit.string,
               ],
             ),

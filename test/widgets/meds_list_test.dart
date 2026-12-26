@@ -45,7 +45,10 @@ final List<Medication> _meds = <Medication>[
   Medication('Med B', 250, Unit.mg, '/', 'uid-2', favorite: true),
 ];
 
-Future<void> _pumpMedsList(WidgetTester tester) async {
+Future<void> _pumpMedsList(
+  WidgetTester tester, {
+  List<Medication>? medications,
+}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
 
   await EasyLocalization.ensureInitialized();
@@ -63,7 +66,7 @@ Future<void> _pumpMedsList(WidgetTester tester) async {
           // Simulate a desktop platform: this is where ReorderableListView
           // adds its own default drag handle on top of each row.
           theme: ThemeData(platform: TargetPlatform.linux),
-          home: MedsList(medications: _meds),
+          home: MedsList(medications: medications ?? _meds),
         ),
       ),
     ),
@@ -81,6 +84,22 @@ void main() {
     // One drag handle icon per medication row: the app draws them itself and
     // no library default handle must be stacked on top of the buttons.
     expect(find.byIcon(Icons.drag_handle), findsNWidgets(_meds.length));
+  });
+
+  testWidgets('displays decimal doses without trailing .0', (
+    WidgetTester tester,
+  ) async {
+    await _pumpMedsList(
+      tester,
+      medications: <Medication>[
+        Medication('Med C', 2.5, Unit.mg, '/', 'uid-3'),
+        Medication('Med D', 2.0, Unit.mg, '/', 'uid-4'),
+      ],
+    );
+
+    expect(find.text('2.5 mg'), findsOneWidget);
+    expect(find.text('2 mg'), findsOneWidget);
+    expect(find.text('2.0 mg'), findsNothing);
   });
 
   testWidgets('shows an add medication shortcut below the list', (

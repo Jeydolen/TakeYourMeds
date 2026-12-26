@@ -4,9 +4,28 @@ import 'package:easy_localization/easy_localization.dart';
 
 import 'enums/unit.dart';
 
+/// Formats a dose or a computed amount without trailing `.0` or floating-point
+/// noise (for example `2.0` -> `2`, `0.1 * 3` -> `0.3`, `2.5` -> `2.5`).
+String formatDose(num value) {
+  final double asDouble = value.toDouble();
+  if (!asDouble.isFinite) {
+    return asDouble.toString();
+  }
+  if (asDouble == asDouble.truncateToDouble()) {
+    return asDouble.toInt().toString();
+  }
+  return asDouble
+      .toStringAsFixed(10)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+}
+
 enum Field {
   name(string: "name", inputType: TextInputType.text),
-  dose(string: "dose", inputType: TextInputType.number),
+  dose(
+    string: "dose",
+    inputType: TextInputType.numberWithOptions(decimal: true),
+  ),
   unit(string: "unit", inputType: TextInputType.text),
   notes(string: "notes", inputType: TextInputType.text);
 
@@ -28,8 +47,22 @@ enum Field {
 class Medication {
   static final List<String> keys = Field.values.map((e) => e.string).toList();
 
+  /// Parses user input for a dose, accepting both `.` and `,` as decimal
+  /// separator. Returns `null` when [input] is not a valid non-negative number.
+  static double? parseDose(String? input) {
+    final String text = (input ?? '').trim().replaceAll(',', '.');
+    if (text.isEmpty) {
+      return null;
+    }
+    final double? value = double.tryParse(text);
+    if (value == null || !value.isFinite || value < 0) {
+      return null;
+    }
+    return value;
+  }
+
   final String name;
-  final int dose;
+  final double dose;
   final Unit unit;
   final String notes;
   final String uid;
@@ -65,10 +98,12 @@ class Medication {
   })  : assert(name.isNotEmpty),
         assert(dose >= 0);
 
+  String get formattedDose => formatDose(dose);
+
   Medication copyWith({
     int? id,
     String? name,
-    int? dose,
+    double? dose,
     Unit? unit,
     String? notes,
     String? uid,
@@ -97,7 +132,7 @@ class Medication {
   Map<String, dynamic> toJson() {
     return {
       "name": name,
-      "dose": dose,
+      "dose": dose == dose.truncateToDouble() ? dose.toInt() : dose,
       "unit": unit.string,
       "notes": notes,
       "uid": uid,
@@ -110,5 +145,5 @@ class Medication {
   }
 
   @override
-  String toString() => "$name $dose ${unit.string}";
+  String toString() => "$name $formattedDose ${unit.string}";
 }

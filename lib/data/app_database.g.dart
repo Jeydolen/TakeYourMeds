@@ -41,11 +41,11 @@ class $MedsTable extends Meds with TableInfo<$MedsTable, MedRow> {
   );
   static const VerificationMeta _doseMeta = const VerificationMeta('dose');
   @override
-  late final GeneratedColumn<int> dose = GeneratedColumn<int>(
+  late final GeneratedColumn<double> dose = GeneratedColumn<double>(
     'dose',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
   static const VerificationMeta _unitMeta = const VerificationMeta('unit');
@@ -222,7 +222,7 @@ class $MedsTable extends Meds with TableInfo<$MedsTable, MedRow> {
         data['${effectivePrefix}name'],
       )!,
       dose: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.double,
         data['${effectivePrefix}dose'],
       )!,
       unit: attachedDatabase.typeMapping.read(
@@ -266,7 +266,10 @@ class MedRow extends DataClass implements Insertable<MedRow> {
   /// to stay schema-compatible with existing installs.
   final String uid;
   final String name;
-  final int dose;
+
+  /// Prescribed dose. Stored as REAL so fractional amounts (e.g. 2.5 mg)
+  /// survive round-trips; legacy INTEGER values migrate transparently.
+  final double dose;
   final String unit;
   final String? notes;
 
@@ -301,7 +304,7 @@ class MedRow extends DataClass implements Insertable<MedRow> {
     map['id'] = Variable<int>(id);
     map['uid'] = Variable<String>(uid);
     map['name'] = Variable<String>(name);
-    map['dose'] = Variable<int>(dose);
+    map['dose'] = Variable<double>(dose);
     map['unit'] = Variable<String>(unit);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
@@ -343,7 +346,7 @@ class MedRow extends DataClass implements Insertable<MedRow> {
       id: serializer.fromJson<int>(json['id']),
       uid: serializer.fromJson<String>(json['uid']),
       name: serializer.fromJson<String>(json['name']),
-      dose: serializer.fromJson<int>(json['dose']),
+      dose: serializer.fromJson<double>(json['dose']),
       unit: serializer.fromJson<String>(json['unit']),
       notes: serializer.fromJson<String?>(json['notes']),
       color: serializer.fromJson<int?>(json['color']),
@@ -359,7 +362,7 @@ class MedRow extends DataClass implements Insertable<MedRow> {
       'id': serializer.toJson<int>(id),
       'uid': serializer.toJson<String>(uid),
       'name': serializer.toJson<String>(name),
-      'dose': serializer.toJson<int>(dose),
+      'dose': serializer.toJson<double>(dose),
       'unit': serializer.toJson<String>(unit),
       'notes': serializer.toJson<String?>(notes),
       'color': serializer.toJson<int?>(color),
@@ -373,7 +376,7 @@ class MedRow extends DataClass implements Insertable<MedRow> {
     int? id,
     String? uid,
     String? name,
-    int? dose,
+    double? dose,
     String? unit,
     Value<String?> notes = const Value.absent(),
     Value<int?> color = const Value.absent(),
@@ -457,7 +460,7 @@ class MedCompanion extends UpdateCompanion<MedRow> {
   final Value<int> id;
   final Value<String> uid;
   final Value<String> name;
-  final Value<int> dose;
+  final Value<double> dose;
   final Value<String> unit;
   final Value<String?> notes;
   final Value<int?> color;
@@ -480,7 +483,7 @@ class MedCompanion extends UpdateCompanion<MedRow> {
     this.id = const Value.absent(),
     required String uid,
     required String name,
-    required int dose,
+    required double dose,
     required String unit,
     this.notes = const Value.absent(),
     this.color = const Value.absent(),
@@ -496,7 +499,7 @@ class MedCompanion extends UpdateCompanion<MedRow> {
     Expression<int>? id,
     Expression<String>? uid,
     Expression<String>? name,
-    Expression<int>? dose,
+    Expression<double>? dose,
     Expression<String>? unit,
     Expression<String>? notes,
     Expression<int>? color,
@@ -522,7 +525,7 @@ class MedCompanion extends UpdateCompanion<MedRow> {
     Value<int>? id,
     Value<String>? uid,
     Value<String>? name,
-    Value<int>? dose,
+    Value<double>? dose,
     Value<String>? unit,
     Value<String?>? notes,
     Value<int?>? color,
@@ -557,7 +560,7 @@ class MedCompanion extends UpdateCompanion<MedRow> {
       map['name'] = Variable<String>(name.value);
     }
     if (dose.present) {
-      map['dose'] = Variable<int>(dose.value);
+      map['dose'] = Variable<double>(dose.value);
     }
     if (unit.present) {
       map['unit'] = Variable<String>(unit.value);
@@ -653,6 +656,9 @@ class $EventsTable extends Events with TableInfo<$EventsTable, EventRow> {
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES meds (uid)',
+    ),
   );
   @override
   List<GeneratedColumn> get $columns => [id, date, quantity, reason, medUid];
@@ -1308,6 +1314,9 @@ class $RemindersTable extends Reminders
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES meds (uid)',
+    ),
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -1658,7 +1667,7 @@ typedef $$MedsTableCreateCompanionBuilder =
       Value<int> id,
       required String uid,
       required String name,
-      required int dose,
+      required double dose,
       required String unit,
       Value<String?> notes,
       Value<int?> color,
@@ -1671,7 +1680,7 @@ typedef $$MedsTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> uid,
       Value<String> name,
-      Value<int> dose,
+      Value<double> dose,
       Value<String> unit,
       Value<String?> notes,
       Value<int?> color,
@@ -1679,6 +1688,48 @@ typedef $$MedsTableUpdateCompanionBuilder =
       Value<int> active,
       Value<int> orderInt,
     });
+
+final class $$MedsTableReferences
+    extends BaseReferences<_$AppDatabase, $MedsTable, MedRow> {
+  $$MedsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$EventsTable, List<EventRow>> _eventsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.events,
+    aliasName: 'meds__uid__events__med_uid',
+  );
+
+  $$EventsTableProcessedTableManager get eventsRefs {
+    final manager = $$EventsTableTableManager(
+      $_db,
+      $_db.events,
+    ).filter((f) => f.medUid.uid.sqlEquals($_itemColumn<String>('uid')!));
+
+    final cache = $_typedResult.readTableOrNull(_eventsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$RemindersTable, List<ReminderRow>>
+  _remindersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.reminders,
+    aliasName: 'meds__uid__reminders__med_uid',
+  );
+
+  $$RemindersTableProcessedTableManager get remindersRefs {
+    final manager = $$RemindersTableTableManager(
+      $_db,
+      $_db.reminders,
+    ).filter((f) => f.medUid.uid.sqlEquals($_itemColumn<String>('uid')!));
+
+    final cache = $_typedResult.readTableOrNull(_remindersRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$MedsTableFilterComposer extends Composer<_$AppDatabase, $MedsTable> {
   $$MedsTableFilterComposer({
@@ -1703,7 +1754,7 @@ class $$MedsTableFilterComposer extends Composer<_$AppDatabase, $MedsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dose => $composableBuilder(
+  ColumnFilters<double> get dose => $composableBuilder(
     column: $table.dose,
     builder: (column) => ColumnFilters(column),
   );
@@ -1737,6 +1788,56 @@ class $$MedsTableFilterComposer extends Composer<_$AppDatabase, $MedsTable> {
     column: $table.orderInt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> eventsRefs(
+    Expression<bool> Function($$EventsTableFilterComposer f) f,
+  ) {
+    final $$EventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.uid,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.medUid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableFilterComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> remindersRefs(
+    Expression<bool> Function($$RemindersTableFilterComposer f) f,
+  ) {
+    final $$RemindersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.uid,
+      referencedTable: $db.reminders,
+      getReferencedColumn: (t) => t.medUid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RemindersTableFilterComposer(
+            $db: $db,
+            $table: $db.reminders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$MedsTableOrderingComposer extends Composer<_$AppDatabase, $MedsTable> {
@@ -1762,7 +1863,7 @@ class $$MedsTableOrderingComposer extends Composer<_$AppDatabase, $MedsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dose => $composableBuilder(
+  ColumnOrderings<double> get dose => $composableBuilder(
     column: $table.dose,
     builder: (column) => ColumnOrderings(column),
   );
@@ -1816,7 +1917,7 @@ class $$MedsTableAnnotationComposer
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<int> get dose =>
+  GeneratedColumn<double> get dose =>
       $composableBuilder(column: $table.dose, builder: (column) => column);
 
   GeneratedColumn<String> get unit =>
@@ -1836,6 +1937,56 @@ class $$MedsTableAnnotationComposer
 
   GeneratedColumn<int> get orderInt =>
       $composableBuilder(column: $table.orderInt, builder: (column) => column);
+
+  Expression<T> eventsRefs<T extends Object>(
+    Expression<T> Function($$EventsTableAnnotationComposer a) f,
+  ) {
+    final $$EventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.uid,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.medUid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> remindersRefs<T extends Object>(
+    Expression<T> Function($$RemindersTableAnnotationComposer a) f,
+  ) {
+    final $$RemindersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.uid,
+      referencedTable: $db.reminders,
+      getReferencedColumn: (t) => t.medUid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RemindersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.reminders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$MedsTableTableManager
@@ -1849,9 +2000,9 @@ class $$MedsTableTableManager
           $$MedsTableAnnotationComposer,
           $$MedsTableCreateCompanionBuilder,
           $$MedsTableUpdateCompanionBuilder,
-          (MedRow, BaseReferences<_$AppDatabase, $MedsTable, MedRow>),
+          (MedRow, $$MedsTableReferences),
           MedRow,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool eventsRefs, bool remindersRefs})
         > {
   $$MedsTableTableManager(_$AppDatabase db, $MedsTable table)
     : super(
@@ -1869,7 +2020,7 @@ class $$MedsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> uid = const Value.absent(),
                 Value<String> name = const Value.absent(),
-                Value<int> dose = const Value.absent(),
+                Value<double> dose = const Value.absent(),
                 Value<String> unit = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<int?> color = const Value.absent(),
@@ -1893,7 +2044,7 @@ class $$MedsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String uid,
                 required String name,
-                required int dose,
+                required double dose,
                 required String unit,
                 Value<String?> notes = const Value.absent(),
                 Value<int?> color = const Value.absent(),
@@ -1916,15 +2067,57 @@ class $$MedsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$MedsTable, MedRow>(table),
-                  BaseReferences<_$AppDatabase, $MedsTable, MedRow>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$MedsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({eventsRefs = false, remindersRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (eventsRefs) db.events,
+                if (remindersRefs) db.reminders,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (eventsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      MedRow,
+                      $MedsTable,
+                      EventRow,
+                      $EventsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$MedsTableReferences._eventsRefsTable(
+                        db,
+                      ),
+                      managerFromTypedResult: (p0) =>
+                          $$MedsTableReferences(db, table, p0).eventsRefs,
+                      currentColumn: 'uid',
+                      referencedColumn: 'med_uid',
+                      typedResults: items,
+                    ),
+                  if (remindersRefs)
+                    await $_getPrefetchedDataByColumns<
+                      MedRow,
+                      $MedsTable,
+                      ReminderRow,
+                      $RemindersTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$MedsTableReferences
+                          ._remindersRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$MedsTableReferences(db, table, p0).remindersRefs,
+                      currentColumn: 'uid',
+                      referencedColumn: 'med_uid',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -1939,9 +2132,9 @@ typedef $$MedsTableProcessedTableManager =
       $$MedsTableAnnotationComposer,
       $$MedsTableCreateCompanionBuilder,
       $$MedsTableUpdateCompanionBuilder,
-      (MedRow, BaseReferences<_$AppDatabase, $MedsTable, MedRow>),
+      (MedRow, $$MedsTableReferences),
       MedRow,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool eventsRefs, bool remindersRefs})
     >;
 typedef $$EventsTableCreateCompanionBuilder =
     EventCompanion Function({
@@ -1959,6 +2152,28 @@ typedef $$EventsTableUpdateCompanionBuilder =
       Value<String?> reason,
       Value<String?> medUid,
     });
+
+final class $$EventsTableReferences
+    extends BaseReferences<_$AppDatabase, $EventsTable, EventRow> {
+  $$EventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MedsTable _medUidTable(_$AppDatabase db) =>
+      db.meds.createAlias('events__med_uid__meds__uid');
+
+  $$MedsTableProcessedTableManager? get medUid {
+    final $_column = $_itemColumn<String>('med_uid');
+    if ($_column == null) return null;
+    final manager = $$MedsTableTableManager(
+      $_db,
+      $_db.meds,
+    ).filter((f) => f.uid.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_medUidTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
 
 class $$EventsTableFilterComposer
     extends Composer<_$AppDatabase, $EventsTable> {
@@ -1989,10 +2204,28 @@ class $$EventsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get medUid => $composableBuilder(
-    column: $table.medUid,
-    builder: (column) => ColumnFilters(column),
-  );
+  $$MedsTableFilterComposer get medUid {
+    final $$MedsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableFilterComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$EventsTableOrderingComposer
@@ -2024,10 +2257,28 @@ class $$EventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get medUid => $composableBuilder(
-    column: $table.medUid,
-    builder: (column) => ColumnOrderings(column),
-  );
+  $$MedsTableOrderingComposer get medUid {
+    final $$MedsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableOrderingComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$EventsTableAnnotationComposer
@@ -2051,8 +2302,28 @@ class $$EventsTableAnnotationComposer
   GeneratedColumn<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => column);
 
-  GeneratedColumn<String> get medUid =>
-      $composableBuilder(column: $table.medUid, builder: (column) => column);
+  $$MedsTableAnnotationComposer get medUid {
+    final $$MedsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$EventsTableTableManager
@@ -2066,9 +2337,9 @@ class $$EventsTableTableManager
           $$EventsTableAnnotationComposer,
           $$EventsTableCreateCompanionBuilder,
           $$EventsTableUpdateCompanionBuilder,
-          (EventRow, BaseReferences<_$AppDatabase, $EventsTable, EventRow>),
+          (EventRow, $$EventsTableReferences),
           EventRow,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool medUid})
         > {
   $$EventsTableTableManager(_$AppDatabase db, $EventsTable table)
     : super(
@@ -2113,15 +2384,51 @@ class $$EventsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$EventsTable, EventRow>(table),
-                  BaseReferences<_$AppDatabase, $EventsTable, EventRow>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$EventsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({medUid = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (medUid) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.medUid,
+                                referencedTable: $$EventsTableReferences
+                                    ._medUidTable(db),
+                                referencedColumn: $$EventsTableReferences
+                                    ._medUidTable(db)
+                                    .uid,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -2136,9 +2443,9 @@ typedef $$EventsTableProcessedTableManager =
       $$EventsTableAnnotationComposer,
       $$EventsTableCreateCompanionBuilder,
       $$EventsTableUpdateCompanionBuilder,
-      (EventRow, BaseReferences<_$AppDatabase, $EventsTable, EventRow>),
+      (EventRow, $$EventsTableReferences),
       EventRow,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool medUid})
     >;
 typedef $$MoodsTableCreateCompanionBuilder =
     MoodCompanion Function({
@@ -2336,6 +2643,28 @@ typedef $$RemindersTableUpdateCompanionBuilder =
       Value<String?> medUid,
     });
 
+final class $$RemindersTableReferences
+    extends BaseReferences<_$AppDatabase, $RemindersTable, ReminderRow> {
+  $$RemindersTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MedsTable _medUidTable(_$AppDatabase db) =>
+      db.meds.createAlias('reminders__med_uid__meds__uid');
+
+  $$MedsTableProcessedTableManager? get medUid {
+    final $_column = $_itemColumn<String>('med_uid');
+    if ($_column == null) return null;
+    final manager = $$MedsTableTableManager(
+      $_db,
+      $_db.meds,
+    ).filter((f) => f.uid.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_medUidTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
 class $$RemindersTableFilterComposer
     extends Composer<_$AppDatabase, $RemindersTable> {
   $$RemindersTableFilterComposer({
@@ -2370,10 +2699,28 @@ class $$RemindersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get medUid => $composableBuilder(
-    column: $table.medUid,
-    builder: (column) => ColumnFilters(column),
-  );
+  $$MedsTableFilterComposer get medUid {
+    final $$MedsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableFilterComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$RemindersTableOrderingComposer
@@ -2410,10 +2757,28 @@ class $$RemindersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get medUid => $composableBuilder(
-    column: $table.medUid,
-    builder: (column) => ColumnOrderings(column),
-  );
+  $$MedsTableOrderingComposer get medUid {
+    final $$MedsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableOrderingComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$RemindersTableAnnotationComposer
@@ -2440,8 +2805,28 @@ class $$RemindersTableAnnotationComposer
   GeneratedColumn<String> get days =>
       $composableBuilder(column: $table.days, builder: (column) => column);
 
-  GeneratedColumn<String> get medUid =>
-      $composableBuilder(column: $table.medUid, builder: (column) => column);
+  $$MedsTableAnnotationComposer get medUid {
+    final $$MedsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.medUid,
+      referencedTable: $db.meds,
+      getReferencedColumn: (t) => t.uid,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MedsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.meds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$RemindersTableTableManager
@@ -2455,12 +2840,9 @@ class $$RemindersTableTableManager
           $$RemindersTableAnnotationComposer,
           $$RemindersTableCreateCompanionBuilder,
           $$RemindersTableUpdateCompanionBuilder,
-          (
-            ReminderRow,
-            BaseReferences<_$AppDatabase, $RemindersTable, ReminderRow>,
-          ),
+          (ReminderRow, $$RemindersTableReferences),
           ReminderRow,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool medUid})
         > {
   $$RemindersTableTableManager(_$AppDatabase db, $RemindersTable table)
     : super(
@@ -2509,15 +2891,51 @@ class $$RemindersTableTableManager
               .map(
                 (e) => (
                   e.readTable<$RemindersTable, ReminderRow>(table),
-                  BaseReferences<_$AppDatabase, $RemindersTable, ReminderRow>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$RemindersTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({medUid = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (medUid) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.medUid,
+                                referencedTable: $$RemindersTableReferences
+                                    ._medUidTable(db),
+                                referencedColumn: $$RemindersTableReferences
+                                    ._medUidTable(db)
+                                    .uid,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
         ),
       );
 }
@@ -2532,12 +2950,9 @@ typedef $$RemindersTableProcessedTableManager =
       $$RemindersTableAnnotationComposer,
       $$RemindersTableCreateCompanionBuilder,
       $$RemindersTableUpdateCompanionBuilder,
-      (
-        ReminderRow,
-        BaseReferences<_$AppDatabase, $RemindersTable, ReminderRow>,
-      ),
+      (ReminderRow, $$RemindersTableReferences),
       ReminderRow,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool medUid})
     >;
 
 class $AppDatabaseManager {

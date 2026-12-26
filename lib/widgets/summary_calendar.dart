@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/day_events_list.dart';
@@ -151,7 +152,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
       content: const Text("del_event").tr(
         args: [
           event.quantity.toString(),
-          event.medication.dose.toString(),
+          event.medication.formattedDose,
           event.medication.name,
           DateFormat.yMMMEd().add_Hm().format(event.datetime),
         ],

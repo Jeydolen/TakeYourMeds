@@ -41,7 +41,7 @@ class App extends StatefulWidget {
       Medication? med = await MedRepository.byUid(reminder.medUid!);
 
       if (med != null) {
-        medName = "${med.name} ${med.dose} x ${med.unit.string}";
+        medName = "${med.name} ${med.formattedDose} x ${med.unit.string}";
       }
     }
 

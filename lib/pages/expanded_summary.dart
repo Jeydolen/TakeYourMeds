@@ -102,7 +102,7 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
           Medication eventMed = event.medication;
           Map<String, dynamic> el = {
             "uid": event.uid,
-            "name": "${eventMed.name} ${eventMed.dose} ${eventMed.unit}",
+            "name": "${eventMed.name} ${eventMed.formattedDose} ${eventMed.unit.string}",
             "unit": eventMed.unit,
             "dose": eventMed.dose,
             "quantity": event.quantity,
@@ -125,7 +125,9 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
             child: ListTile(
               leading: CircleAvatar(child: Text("${el["quantity"]}x")),
               title: Text(el["name"].toString()),
-              trailing: Text("${el["quantity"] * el["dose"]} ${el["unit"]}"),
+              trailing: Text(
+                "${formatDose(el["quantity"] * el["dose"])} ${el["unit"]}",
+              ),
             ),
           ),
         );
