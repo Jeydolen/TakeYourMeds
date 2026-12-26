@@ -43,7 +43,7 @@ class DayEventsList extends StatelessWidget {
               title: Text(event.medication.name),
               subtitle: Text(
                 '${event.quantity}x ${event.medication.formattedDose} '
-                '${event.medication.unit}',
+                '${event.medication.unit.string}',
               ),
               trailing: Text(event.time),
             ),
