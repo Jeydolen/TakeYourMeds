@@ -22,7 +22,7 @@ As a general rule, we don’t assign issues to anyone. If you find an issue to w
 ### Make Changes
 
 1. Fork the repository.
-2. Install or update to **Flutter v3.3**.
+2. Install or update to **Flutter 3.50 or later** (the Dart SDK `^3.12.0` is required by the current dependencies).
 3. Create a working branch and start with your changes!
 
 ### Commit your update
