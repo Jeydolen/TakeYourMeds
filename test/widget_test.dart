@@ -1,6 +1,7 @@
 // Basic smoke test for the export dialog (the main UI entry point that does
 // not require a database or plugin setup to build).
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,32 +10,16 @@ import 'package:take_your_meds/common/enums/supported_formats.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/export_dialog.dart';
 
-/// In-memory translations for the test environment: rootBundle assets are
-/// not available in widget tests, and these fixtures mirror the few keys
-/// used by [ExportDialog] (from assets/translations/en.json).
-class _FixtureAssetLoader extends AssetLoader {
-  const _FixtureAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    return const <String, dynamic>{
-      'export_summary': 'Export summary',
-      'select_format':
-          'Please, select a format to {} your data otherwise press cancel.',
-      'summary_contains_mood': 'Add mood to summary',
-      'cancel': 'Cancel',
-      'share': 'share',
-      'export': 'export',
-    };
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     // EasyLocalization persists the chosen locale through shared_preferences.
     SharedPreferences.setMockInitialValues({});
+    // The rootBundle asset cache leaks an unresolved future across tests under
+    // fake-async (every test after the first would hang on Localizations), so
+    // evict the translation asset to force a fresh load within this test.
+    rootBundle.evict('assets/translations/en.json');
   });
 
   testWidgets('ExportDialog renders title, cancel and format buttons', (
@@ -44,9 +29,8 @@ void main() {
 
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('fr'), Locale('en')],
+        supportedLocales: const <Locale>[Locale('en')],
         path: 'assets/translations',
-        assetLoader: const _FixtureAssetLoader(),
         // The delegate (which loads the translations) is only requested when
         // wired into MaterialApp.
         child: Builder(

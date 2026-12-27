@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,35 +11,21 @@ import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
-class _FixtureAssetLoader extends AssetLoader {
-  const _FixtureAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    return const <String, dynamic>{
-      'month': 'Month',
-      'week': 'Week',
-      'expand_summary': 'Expand summary for current day',
-      'del_event_title': 'Delete event?',
-      'del_event': 'Delete {}x {} of {} at {}?',
-      'cancel': 'Cancel',
-      'delete': 'Delete',
-    };
-  }
-}
-
 Future<void> _pumpCalendar(
   WidgetTester tester, {
   List<MedEvent> medEvents = const <MedEvent>[],
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  // The rootBundle asset cache leaks an unresolved future across tests under
+  // fake-async (every test after the first would hang on Localizations), so
+  // evict the translation asset to force a fresh load within this test.
+  rootBundle.evict('assets/translations/en.json');
   await EasyLocalization.ensureInitialized();
 
   await tester.pumpWidget(
     EasyLocalization(
-      supportedLocales: const <Locale>[Locale('fr'), Locale('en')],
+      supportedLocales: const <Locale>[Locale('en')],
       path: 'assets/translations',
-      assetLoader: const _FixtureAssetLoader(),
       child: Builder(
         builder: (BuildContext context) => MaterialApp(
           locale: context.locale,

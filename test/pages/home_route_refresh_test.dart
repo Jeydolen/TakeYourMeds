@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,29 +8,18 @@ import 'package:take_your_meds/common/route_observer.dart';
 import 'package:take_your_meds/pages/home.dart';
 import 'package:take_your_meds/widgets/last_med_taken.dart';
 
-/// Minimal in-memory translations needed to build the home page.
-class _FixtureAssetLoader extends AssetLoader {
-  const _FixtureAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    return const <String, dynamic>{
-      'add_med': 'Add medication',
-      'last_taken': 'Last taken: {} at {}',
-      'last_favorite_taken': 'Last favorite taken: {} at {}',
-    };
-  }
-}
-
 Future<void> _pumpHome(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  // The rootBundle asset cache leaks an unresolved future across tests under
+  // fake-async (every test after the first would hang on Localizations), so
+  // evict the translation asset to force a fresh load within this test.
+  rootBundle.evict('assets/translations/en.json');
   await EasyLocalization.ensureInitialized();
 
   await tester.pumpWidget(
     EasyLocalization(
-      supportedLocales: const <Locale>[Locale('fr'), Locale('en')],
+      supportedLocales: const <Locale>[Locale('en')],
       path: 'assets/translations',
-      assetLoader: const _FixtureAssetLoader(),
       child: Builder(
         builder: (BuildContext context) => MaterialApp(
           locale: context.locale,
