@@ -155,7 +155,11 @@ class ReminderListState extends State<ReminderList> {
       isSwitched = false;
     }
 
-    DateFormat dateFormat = DateFormat.Hm();
+    // Format in the app's locale, not the device's: easy_localization only
+    // swaps the translation files, while DateFormat falls back to the
+    // system locale — so a French device with the app forced to English
+    // used to render "dimanche" instead of "Sunday".
+    DateFormat dateFormat = DateFormat.Hm(context.locale.toString());
     if (!recurrent) {
       dateFormat.add_EEEE();
     }

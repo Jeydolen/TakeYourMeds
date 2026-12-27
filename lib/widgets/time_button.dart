@@ -25,6 +25,22 @@ class TimeButtonState extends State<TimeButton> {
   }
 
   @override
+  void didUpdateWidget(covariant TimeButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Re-sync when the parent updates the time (e.g. after a "change day"
+    // pick): without this the widget keeps its own stale date and a later
+    // time pick rebuilds the DateTime from it, silently resetting the day
+    // the user selected back to the one held here.
+    if (widget.initialTime != oldWidget.initialTime &&
+        widget.initialTime != null) {
+      setState(() {
+        now = widget.initialTime!;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: "select_time".tr(),

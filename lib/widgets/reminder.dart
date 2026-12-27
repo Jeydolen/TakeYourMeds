@@ -115,6 +115,15 @@ class ReminderState extends State<Reminder> {
       DropdownMenuItem<String>(value: 'none', child: Text("none".tr())),
     );
 
+    // The medication this reminder was attached to may have been deleted
+    // since (soft-deleted meds are hidden from getAll): DropdownButton
+    // crashes when its value matches no item, so fall back to "none"
+    // instead of taking the whole edit page down.
+    if (currMed != "none" &&
+        !dropDownMeds.any((item) => item.value == currMed)) {
+      currMed = "none";
+    }
+
     setState(() {
       dropdown = DropdownButtonFormField<String>(
         isExpanded: true,
@@ -137,7 +146,12 @@ class ReminderState extends State<Reminder> {
   Widget build(BuildContext context) {
     String medName = reminder.medUid ?? "none";
     if (medList != null && medName != "none") {
-      medName = medList!.firstWhere((element) => element.uid == medName).name;
+      // The attached medication may have been deleted since: look it up
+      // without firstWhere's StateError and degrade to "none".
+      final Iterable<Medication> matches = medList!.where(
+        (element) => element.uid == medName,
+      );
+      medName = matches.isEmpty ? "none" : matches.first.name;
     }
 
     if (medName == "none") {

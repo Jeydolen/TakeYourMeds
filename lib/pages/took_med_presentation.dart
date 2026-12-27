@@ -73,6 +73,11 @@ class TookMedPresentationPageState extends State<TookMedPresentationPage> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               TimeButton(
+                // Passing the current datetime keeps the day selected via
+                // "change day" in sync with the time button: otherwise the
+                // widget would rebuild the picked time on *today's* date and
+                // reset the day the user chose.
+                initialTime: now,
                 onPressed: (DateTime newDate) {
                   setState(() {
                     now = newDate;

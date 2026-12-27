@@ -58,7 +58,10 @@ class LastMedTakenState extends State<LastMedTaken> {
           ).tr(
             args: [
               "${event.quantity} x ${tr(event.medication.unit.string)} ${event.medication.name}",
-              DateFormat.Hm().add_EEEE().format(event.datetime),
+              // App locale, not the device's (see reminder_list.dart).
+              DateFormat.Hm(
+                context.locale.toString(),
+              ).add_EEEE().format(event.datetime),
             ],
           ),
     );

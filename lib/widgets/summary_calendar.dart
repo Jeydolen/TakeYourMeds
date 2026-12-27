@@ -154,7 +154,10 @@ class SummaryCalendarState extends State<SummaryCalendar> {
           event.quantity.toString(),
           event.medication.formattedDose,
           event.medication.name,
-          DateFormat.yMMMEd().add_Hm().format(event.datetime),
+          // App locale, not the device's (see reminder_list.dart).
+          DateFormat.yMMMEd(
+            context.locale.toString(),
+          ).add_Hm().format(event.datetime),
         ],
       ),
       actions: [const CancelButton(), const DeleteButton()],
