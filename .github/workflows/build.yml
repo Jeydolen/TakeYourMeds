@@ -75,6 +75,17 @@ jobs:
             echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties
           fi
 
+      - name: Restore android build key
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          test -n "$KEYSTORE_BASE64" && test -n "$KEY_PROPERTIES"
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          echo "$KEY_PROPERTIES" > android/key.properties
+          sed -i 's|^storeFile=.*|storeFile=upload-keystore.jks|' android/key.properties
+
       # --split-per-abi produces one APK per architecture (smaller sizes).
       # To build an App Bundle for the Play Store instead:
       #   flutter build appbundle --release

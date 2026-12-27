@@ -25,7 +25,9 @@ Ios and MacOs are not tested
 |---|---|
 | ![Home](assets/screenshots/home.png) | ![Add medication](assets/screenshots/add_med.png) |
 | ![Medication list](assets/screenshots/med_list.png) | ![Med taken](assets/screenshots/took_med.png) |
-| ![Summary](assets/screenshots/summary.png) | ![Graphs](assets/screenshots/graph.png) |
+| ![Add reminder](assets/screenshots/add_reminder.png) | ![Reminder page](assets/screenshots/reminder_page.png) |
+| ![Summary](assets/screenshots/summary.png) | ![Expanded summary](assets/screenshots/expanded_summary.png) |
+| ![Summary details edit](assets/screenshots/summary_details_edit.png) | ![Graphs](assets/screenshots/graph.png) |
 | ![Misc](assets/screenshots/misc_page.png) | |
 
 ## Getting started
