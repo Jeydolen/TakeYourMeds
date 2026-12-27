@@ -103,7 +103,7 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
           Map<String, dynamic> el = {
             "uid": event.uid,
             "name": "${eventMed.name} ${eventMed.formattedDose} ${eventMed.unit.string}",
-            "unit": eventMed.unit,
+            "unit": eventMed.unit.string,
             "dose": eventMed.dose,
             "quantity": event.quantity,
           };
