@@ -96,7 +96,8 @@ class Medication {
     this.active = true,
     this.orderInt = 0,
   })  : assert(name.isNotEmpty),
-        assert(dose >= 0);
+        assert(dose >= 0),
+        assert(orderInt >= 0);
 
   String get formattedDose => formatDose(dose);
 

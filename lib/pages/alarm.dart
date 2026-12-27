@@ -46,7 +46,9 @@ class AlarmState extends State<Alarm> {
   Future<void> saveData() async {
     final int? quantity = int.tryParse(quantityField.text.trim());
 
-    if (quantity == null) {
+    // Not a number, or negative: the event would be invalid (MedEvent
+    // asserts a non-negative quantity), so refuse and flag the field.
+    if (quantity == null || quantity < 0) {
       setState(() {
         _validateNumber = true;
       });

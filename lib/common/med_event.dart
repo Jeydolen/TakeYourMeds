@@ -32,7 +32,7 @@ class MedEvent extends Event {
     this._time,
     this.reason, {
     this.id,
-  });
+  }) : assert(quantity >= 0, "An event quantity can never be negative.");
 
   @override
   Map<String, dynamic> toJson() {
