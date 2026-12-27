@@ -16,7 +16,8 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
-
+  workflow_call:
+  
 # Avoid stacking several concurrent runs on the same branch: an older run is
 # cancelled when a newer one starts.
 concurrency:
