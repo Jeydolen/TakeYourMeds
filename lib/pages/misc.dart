@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/widgets/moods.dart';
 import 'package:take_your_meds/widgets/import_export.dart';
+import 'package:take_your_meds/widgets/reset_database.dart';
 
 class MiscPage extends StatefulWidget {
   const MiscPage({super.key});
 
   static void reloadPage(BuildContext context) {
-    context.findAncestorStateOfType<MiscPageState>()!.reloadPage();
+    // Null-safe: the misc page hosts the data tools, but tests (and any
+    // future host) may build them standalone.
+    context.findAncestorStateOfType<MiscPageState>()?.reloadPage();
   }
 
   @override
@@ -26,13 +29,17 @@ class MiscPageState extends State<MiscPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Alarms + mood tracker
+    // Alarms + mood tracker + data tools (import/export, reset)
     return Scaffold(
       key: key,
       appBar: AppBar(title: const Text("misc").tr()),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),
-        children: const [MoodsWidget(), ImportExportWidget()],
+        children: const [
+          MoodsWidget(),
+          ImportExportWidget(),
+          ResetDatabaseWidget(),
+        ],
       ),
     );
   }

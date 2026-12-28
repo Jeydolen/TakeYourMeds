@@ -13,6 +13,22 @@ import 'app_database.dart';
 
 export 'app_database.dart' show AppDatabase, isDatabaseAvailable;
 
+/// Database-wide reset used by the "reset database" action in the misc page.
+///
+/// Deletes every row of every table in a single transaction, so the database
+/// is never left half-empty: either everything is gone or nothing is. The
+/// schema itself is untouched — the app can keep writing right away.
+abstract final class DatabaseRepository {
+  static Future<void> resetAll(AppDatabase database) async {
+    await database.transaction(() async {
+      await database.delete(database.meds).go();
+      await database.delete(database.events).go();
+      await database.delete(database.moods).go();
+      await database.delete(database.reminders).go();
+    });
+  }
+}
+
 /// Medication persistence.
 ///
 /// Replaces the hand-written `DatabaseHandler` maps: screens now receive and
