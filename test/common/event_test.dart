@@ -93,4 +93,21 @@ void main() {
       expect(Event.escapeCsvField('a,b'), '"a,b"');
     });
   });
+
+  group('MedEvent constructor validation', () {
+    // The assert is stripped in release builds: keep the guarantee.
+    test('rejects a negative quantity', () {
+      final med = Medication('Aspirine', 2, Unit.mg, '/', 'uid-1');
+      expect(
+        () => MedEvent(med, -1, time, null),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('accepts a zero quantity', () {
+      final med = Medication('Aspirine', 2, Unit.mg, '/', 'uid-1');
+      final event = MedEvent(med, 0, time, null);
+      expect(event.quantity, 0);
+    });
+  });
 }

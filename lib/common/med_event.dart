@@ -32,7 +32,15 @@ class MedEvent extends Event {
     this._time,
     this.reason, {
     this.id,
-  }) : assert(quantity >= 0, "An event quantity can never be negative.");
+  }) {
+    // Explicit check instead of an assert: asserts are stripped in release
+    // builds, and in debug they would throw an AssertionError instead of
+    // the same ArgumentError in every build mode.
+    if (quantity < 0) {
+      throw ArgumentError.value(
+          quantity, 'quantity', 'An event quantity can never be negative.');
+    }
+  }
 
   @override
   Map<String, dynamic> toJson() {
