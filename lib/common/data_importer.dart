@@ -98,7 +98,9 @@ class ImportSummary {
     required this.skipped,
   });
 
-  /// Medications written (inserted or updated).
+  /// Medications actually written (inserted or changed). Existing rows
+  /// that already carry the file's values are not counted, so re-importing
+  /// an unchanged file reports no medication.
   final int meds;
 
   /// Events actually inserted (duplicates are not counted).
@@ -137,10 +139,10 @@ abstract final class DataImporter {
       throw const ImportFormatException('Not a JSON object');
     }
 
-    final List<dynamic>? medsRaw = json['meds'] as List<dynamic>?;
-    final List<dynamic>? eventsRaw = json['events'] as List<dynamic>?;
-    final List<dynamic>? moodsRaw = json['moods'] as List<dynamic>?;
-    final List<dynamic>? remindersRaw = json['reminders'] as List<dynamic>?;
+    final List<dynamic>? medsRaw = _table(json, 'meds');
+    final List<dynamic>? eventsRaw = _table(json, 'events');
+    final List<dynamic>? moodsRaw = _table(json, 'moods');
+    final List<dynamic>? remindersRaw = _table(json, 'reminders');
 
     if (medsRaw == null &&
         eventsRaw == null &&
@@ -215,6 +217,22 @@ abstract final class DataImporter {
     );
   }
 
+  /// Reads one of the four known tables. A missing table is `null` (the
+  /// document may legitimately carry only some of them); a present-but-
+  /// not-a-list value (`"oups"`, `{}`, ...) is a corrupted or truncated
+  /// document: it aborts the parse with an [ImportFormatException] instead
+  /// of an uncaught `TypeError`.
+  static List<dynamic>? _table(Map<String, dynamic> json, String key) {
+    final Object? value = json[key];
+    if (value == null) {
+      return null;
+    }
+    if (value is List) {
+      return value;
+    }
+    throw ImportFormatException('The "$key" table is not a list');
+  }
+
   /// Merges [data] into [database] following [selection], in a single
   /// transaction. Returns what was written; entries that were already in
   /// the database are silently skipped (idempotent re-import).
@@ -240,6 +258,13 @@ abstract final class DataImporter {
       // Only the meds the user selected are written; the rest of the
       // database stays untouched.
       final Set<String> knownUids = Set<String>.of(medsByUid.keys);
+      // Medications deselected in the dialog: all their data in the file
+      // (events and reminders) is excluded too, even when the medication
+      // already exists in the database.
+      final Set<String> excludedUids = <String>{
+        for (final Medication med in data.meds)
+          if (!selection.medUids.contains(med.uid)) med.uid,
+      };
       int nextOrderInt = _nextOrderInt(existingMeds);
 
       for (final Medication med in data.meds) {
@@ -265,9 +290,12 @@ abstract final class DataImporter {
                 ),
               );
           nextOrderInt++;
-        } else {
+          medsWritten++;
+        } else if (!_sameMed(existing, med)) {
           // Upsert: editable fields only. id/favorite/active/order_int keep
-          // their current values on purpose.
+          // their current values on purpose. A row that already carries
+          // exactly these values is not rewritten, so re-importing an
+          // unchanged file counts no medication.
           await (database.update(database.meds)
                 ..where((t) => t.uid.equals(med.uid)))
               .write(
@@ -279,20 +307,22 @@ abstract final class DataImporter {
                   color: Value(med.color),
                 ),
               );
+          medsWritten++;
         }
         // Either way the medication is now part of the import: events and
         // reminders referencing its uid must be able to resolve it.
         knownUids.add(med.uid);
-        medsWritten++;
       }
 
       // Events: deduplicated on (med_uid, date); rows whose medication is
-      // neither imported nor already in the database are dropped.
+      // neither imported nor already in the database are dropped, as are
+      // the data of medications the user deselected.
       if (selection.events && data.events.isNotEmpty) {
         final Set<String> seen = await _eventKeys(database, knownUids);
 
         for (final ParsedEvent event in data.events) {
-          if (!knownUids.contains(event.medUid)) {
+          if (excludedUids.contains(event.medUid) ||
+              !knownUids.contains(event.medUid)) {
             skipped++;
             continue;
           }
@@ -355,14 +385,17 @@ abstract final class DataImporter {
         final Set<String> seen = await _reminderKeys(database);
 
         for (final Reminder reminder in data.reminders) {
-          if (reminder.medUid != null && !knownUids.contains(reminder.medUid!)) {
+          final String? medUid = reminder.medUid;
+          if (medUid != null &&
+              (excludedUids.contains(medUid) ||
+                  !knownUids.contains(medUid))) {
             skipped++;
             continue;
           }
 
           final String key = _reminderKey(
             reminder.time.toIso8601String(),
-            reminder.medUid,
+            medUid,
             reminder.days,
           );
           if (seen.contains(key)) {
@@ -657,27 +690,11 @@ abstract final class DataImporter {
     return null;
   }
 
-  /// `days` mirrors the database column: a JSON array of day keys, or NULL.
-  /// Unknown day keys (removed from the Day enum by legacy data) are
-  /// filtered out instead of crashing the import.
-  static List<String> _parseDays(Object? value) {
-    if (value is! String || value.trim().isEmpty) {
-      return const [];
-    }
-    try {
-      final dynamic decoded = jsonDecode(value);
-      if (decoded is! List) {
-        return const [];
-      }
-      return decoded
-          .whereType<String>()
-          .map((String day) => day.trim().toLowerCase())
-          .where((String day) => Day.fromString(day) != null)
-          .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
+  /// `days` mirrors the database column and its legacy shapes: see
+  /// [Day.parseDays] for the accepted formats (JSON list, decoded list or
+  /// the v2.1.0 JSON object). Unknown day keys are filtered out instead of
+  /// crashing the import.
+  static List<String> _parseDays(Object? value) => Day.parseDays(value);
 
   static DateTime? _parseIso(Object? value) {
     final String? text = _textOrNull(value);
@@ -710,6 +727,23 @@ abstract final class DataImporter {
       }
     }
     return maxOrderInt + 1;
+  }
+
+  /// True when an existing row already carries exactly the editable fields
+  /// of [med] (name/dose/unit/notes/color): the upsert can then be skipped
+  /// so re-importing an unchanged file counts nothing as written.
+  static bool _sameMed(MedRow row, Medication med) {
+    return row.name == med.name &&
+        row.dose == med.dose &&
+        row.unit == med.unit.string &&
+        (row.notes ?? '') == med.notes &&
+        _normalizedColor(row.color) == med.color;
+  }
+
+  /// Same normalization as the parser: `-1` and NULL both mean "no color"
+  /// (legacy rows kept `-1` as the marker).
+  static int? _normalizedColor(int? color) {
+    return (color == null || color == -1) ? null : color;
   }
 
   /// Dedup keys of the events already stored for the medications involved

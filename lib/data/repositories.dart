@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/med_event.dart';
@@ -347,9 +348,10 @@ abstract final class MoodRepository {
 /// the single source of truth.
 abstract final class ReminderRepository {
   static Reminder fromRow(ReminderRow data) {
-    final List<String> days = (data.days == null)
-        ? const <String>[]
-        : (jsonDecode(data.days!) as List<dynamic>).cast<String>();
+    // Tolerant parsing: current rows store a JSON list of day keys, but
+    // legacy (v2.1.0) installs also carry a JSON object like
+    // {"mon": true, ...} — Day.parseDays absorbs both instead of crashing.
+    final List<String> days = Day.parseDays(data.days);
 
     return Reminder(
       id: data.id,

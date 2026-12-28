@@ -137,7 +137,8 @@ const Map<String, dynamic> v21Document = <String, dynamic>{
       'enabled': 1,
       'recurrent': 1,
       'time': '2024-01-15T08:00:00.000',
-      'days': '["mon","wed"]',
+      // v2.1.0 stored days as a JSON object of active day flags.
+      'days': '{"mon":true,"wed":true,"sun":false}',
       'med_uid': 'uid-1',
     },
   ],
@@ -290,6 +291,39 @@ void main() {
       expect(data.reminders.first.days, <String>['mon', 'tue']);
     });
 
+    test('v2.1.0 object-form days are parsed into canonical keys', () {
+      // v2.1.0 stored days as a JSON object of active flags.
+      final ParsedData data = DataImporter.parse(v21Document);
+
+      expect(data.reminders.single.days, <String>['mon', 'wed']);
+    });
+
+    test('decoded day lists, case, duplicates and junk are normalized', () {
+      final ParsedData data = DataImporter.parse(<String, dynamic>{
+        'reminders': <Map<String, dynamic>>[
+          {
+            'enabled': 1,
+            'recurrent': 1,
+            'time': '2024-01-15T08:00:00.000',
+            // An actual array (not a string), mixed case, duplicates and
+            // unknown keys: all must collapse to canonical unique keys.
+            'days': <dynamic>['MON', 'tue', 'mon', 'xyz', 'TUE'],
+            'med_uid': null,
+          },
+          {
+            'enabled': 1,
+            'recurrent': 1,
+            'time': '2024-01-16T08:00:00.000',
+            'days': 'not json at all', // unparseable: empty, no crash
+            'med_uid': null,
+          },
+        ],
+      });
+
+      expect(data.reminders.first.days, <String>['mon', 'tue']);
+      expect(data.reminders.last.days, isEmpty);
+    });
+
     test('invalid documents raise ImportFormatException', () {
       expect(() => DataImporter.parse('not a map'),
           throwsA(isA<ImportFormatException>()));
@@ -297,6 +331,15 @@ void main() {
           throwsA(isA<ImportFormatException>()));
       expect(() => DataImporter.parse(<String, dynamic>{
         'unknown_table': <dynamic>[],
+      }), throwsA(isA<ImportFormatException>()));
+
+      // A table that is present but not a list is corrupted/truncated
+      // data: a clean ImportFormatException, not an uncaught TypeError.
+      expect(() => DataImporter.parse(<String, dynamic>{
+        'meds': 'oups',
+      }), throwsA(isA<ImportFormatException>()));
+      expect(() => DataImporter.parse(<String, dynamic>{
+        'events': <String, dynamic>{},
       }), throwsA(isA<ImportFormatException>()));
     });
 
@@ -605,13 +648,48 @@ void main() {
       expect(first.isEmpty, isFalse);
 
       final ImportSummary second = await DataImporter.merge(data, selection, database);
-      // Events, moods and reminders are deduplicated; meds are upserted.
+      // Everything deduplicates, including the medications: a row that
+      // already carries the file's values is not rewritten nor counted.
+      expect(second.isEmpty, isTrue);
+      expect(second.meds, 0);
       expect(second.events, 0);
       expect(second.moods, 0);
       expect(second.reminders, 0);
       expect(await database.select(database.events).get(), hasLength(1));
       expect(await database.select(database.moods).get(), hasLength(1));
       expect(await database.select(database.reminders).get(), hasLength(2));
+    });
+
+    test('deselected medications take their file data with them', () async {
+      // uid-1 already exists in the database, but the user deselected it in
+      // the dialog: its file events and reminders must be excluded too.
+      final AppDatabase database = _newDatabase();
+      await database
+          .into(database.meds)
+          .insert(
+            MedCompanion.insert(
+              uid: 'uid-1',
+              name: 'Ibuprofen',
+              dose: 500,
+              unit: 'mg',
+              orderInt: 0,
+            ),
+          );
+
+      final ParsedData data = DataImporter.parse(v3Document);
+      final ImportSummary summary = await DataImporter.merge(
+        data,
+        const ImportSelection(medUids: {}), // uid-1 deselected, exists in DB
+        database,
+      );
+
+      expect(summary.meds, 0);
+      // uid-1's event and reminder are excluded despite the med existing.
+      expect(summary.skipped, 2);
+      expect(await database.select(database.events).get(), isEmpty);
+      final List<ReminderRow> rows = await database.select(database.reminders).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.medUid, isNull); // medication-agnostic reminder only
     });
 
     test('events of an unknown medication are skipped and counted', () async {

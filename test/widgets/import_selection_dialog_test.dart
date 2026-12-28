@@ -232,4 +232,29 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('warns that existing medications will be overwritten',
+      (WidgetTester tester) async {
+    await _openDialog(tester);
+
+    // The merge rewrites the editable fields of medications already in the
+    // app (matched on uid): say so upfront, whatever the selection is.
+    expect(
+      find.text(
+        'Medications that already exist in your app will have their name, '
+        'dose, unit, notes and color replaced.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('medication titles carry the localized unit',
+      (WidgetTester tester) async {
+    await _openDialog(tester);
+
+    // The unit key goes through tr() ("mg" resolves in every locale;
+    // e.g. fr turns "drops" into "gouttes").
+    expect(find.text('Med A 500 mg'), findsOneWidget);
+    expect(find.text('Med B 250 mg'), findsOneWidget);
+  });
 }

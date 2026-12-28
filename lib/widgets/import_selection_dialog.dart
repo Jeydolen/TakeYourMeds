@@ -60,6 +60,14 @@ class _ImportSelectionDialogState extends State<ImportSelectionDialog> {
                   color: Theme.of(context).colorScheme.error,
                 ),
               ),
+            // The merge rewrites the editable fields of medications that
+            // already exist in the app (matched on uid) — say so upfront.
+            Text(
+              "import_upsert_warning".tr(),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
             const SizedBox(height: 8),
             Text("import_selection_hint".tr()),
             const SizedBox(height: 8),
@@ -79,7 +87,7 @@ class _ImportSelectionDialogState extends State<ImportSelectionDialog> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  "${med.name} ${med.formattedDose} ${med.unit.string}",
+                  "${med.name} ${med.formattedDose} ${med.unit.string.tr()}",
                 ),
                 value: _selectedUids.contains(med.uid),
                 onChanged: (bool? value) {

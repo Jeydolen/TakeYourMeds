@@ -139,11 +139,23 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
         return;
       }
 
-      final ImportSummary summary = await DataImporter.merge(
-        parsed,
-        selection,
-        appDatabase,
-      );
+      final ImportSummary summary;
+      try {
+        summary = await DataImporter.merge(
+          parsed,
+          selection,
+          appDatabase,
+        );
+      } catch (_) {
+        // A failed transaction (locked or corrupt database, ...) must not
+        // crash the app: the merge runs in a single transaction, so the
+        // database is left untouched and the user is simply told the
+        // import could not be applied.
+        if (mounted) {
+          _showImportSnackBar(context, "import_merge_failed");
+        }
+        return;
+      }
 
       // Reminders may reference imported meds: re-arm the alarm scheduler
       // and refresh the misc page lists.
