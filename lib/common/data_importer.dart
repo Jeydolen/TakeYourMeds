@@ -249,7 +249,9 @@ abstract final class DataImporter {
 
     await database.transaction(() async {
       // Existing medications, indexed by uid for the upsert.
-      final List<MedRow> existingMeds = await database.select(database.meds).get();
+      final List<MedRow> existingMeds = await database
+          .select(database.meds)
+          .get();
       final Map<String, MedRow> medsByUid = Map.fromEntries(
         existingMeds.map((MedRow row) => MapEntry(row.uid, row)),
       );
@@ -296,17 +298,17 @@ abstract final class DataImporter {
           // their current values on purpose. A row that already carries
           // exactly these values is not rewritten, so re-importing an
           // unchanged file counts no medication.
-          await (database.update(database.meds)
-                ..where((t) => t.uid.equals(med.uid)))
-              .write(
-                MedCompanion(
-                  name: Value(med.name),
-                  dose: Value(med.dose),
-                  unit: Value(med.unit.string),
-                  notes: Value(med.notes),
-                  color: Value(med.color),
-                ),
-              );
+          await (database.update(
+            database.meds,
+          )..where((t) => t.uid.equals(med.uid))).write(
+            MedCompanion(
+              name: Value(med.name),
+              dose: Value(med.dose),
+              unit: Value(med.unit.string),
+              notes: Value(med.notes),
+              color: Value(med.color),
+            ),
+          );
           medsWritten++;
         }
         // Either way the medication is now part of the import: events and
@@ -387,8 +389,7 @@ abstract final class DataImporter {
         for (final Reminder reminder in data.reminders) {
           final String? medUid = reminder.medUid;
           if (medUid != null &&
-              (excludedUids.contains(medUid) ||
-                  !knownUids.contains(medUid))) {
+              (excludedUids.contains(medUid) || !knownUids.contains(medUid))) {
             skipped++;
             continue;
           }
@@ -503,7 +504,10 @@ abstract final class DataImporter {
     );
   }
 
-  static ParsedEvent? _parseEvent(Map<String, dynamic> row, ImportFileFormat format) {
+  static ParsedEvent? _parseEvent(
+    Map<String, dynamic> row,
+    ImportFileFormat format,
+  ) {
     // v3 events flatten their medication (uid at the top level); v2.1.0
     // events reference it through med_uid.
     final Object? rawUid = format == ImportFileFormat.v3
@@ -529,23 +533,19 @@ abstract final class DataImporter {
       return null;
     }
 
-    return ParsedEvent(
-      medUid,
-      quantity,
-      time,
-      _textOrNull(row['reason']),
-    );
+    return ParsedEvent(medUid, quantity, time, _textOrNull(row['reason']));
   }
 
   /// Mood rows differ between formats: v3 carries `mood` (int value) plus
   /// `mood_string` and `iso8601_date`; v2.1.0 carries `mood_int`, the
   /// localized label in `mood` and an ISO `date`. Values outside the real
   /// mood set (including the `none` placeholder) are rejected.
-  static MoodEvent? _parseMood(Map<String, dynamic> row, ImportFileFormat format) {
+  static MoodEvent? _parseMood(
+    Map<String, dynamic> row,
+    ImportFileFormat format,
+  ) {
     final bool isV3 = format == ImportFileFormat.v3;
-    final DateTime? time = _parseIso(
-      isV3 ? row['iso8601_date'] : row['date'],
-    );
+    final DateTime? time = _parseIso(isV3 ? row['iso8601_date'] : row['date']);
     if (time == null) {
       return null;
     }
@@ -553,7 +553,9 @@ abstract final class DataImporter {
     int? value = _parseMoodValue(isV3 ? row['mood'] : row['mood_int']);
     if (value == null) {
       // Fall back to the human-readable label.
-      final String? label = _textOrNull(isV3 ? row['mood_string'] : row['mood']);
+      final String? label = _textOrNull(
+        isV3 ? row['mood_string'] : row['mood'],
+      );
       if (label != null) {
         for (final Mood mood in Mood.values) {
           if (mood.string == label.trim().toLowerCase()) {
@@ -748,7 +750,10 @@ abstract final class DataImporter {
 
   /// Dedup keys of the events already stored for the medications involved
   /// in the import (`(med_uid, ISO date)` pairs).
-  static Future<Set<String>> _eventKeys(AppDatabase database, Set<String> uids) async {
+  static Future<Set<String>> _eventKeys(
+    AppDatabase database,
+    Set<String> uids,
+  ) async {
     final Set<String> keys = <String>{};
     final List<EventRow> rows = await (database.select(
       database.events,
@@ -773,7 +778,9 @@ abstract final class DataImporter {
   /// Dedup keys of every stored reminder: `(time, med_uid, days)`.
   static Future<Set<String>> _reminderKeys(AppDatabase database) async {
     final Set<String> keys = <String>{};
-    final List<ReminderRow> rows = await database.select(database.reminders).get();
+    final List<ReminderRow> rows = await database
+        .select(database.reminders)
+        .get();
 
     for (final ReminderRow row in rows) {
       final DateTime? time = DateTime.tryParse(row.time ?? '');

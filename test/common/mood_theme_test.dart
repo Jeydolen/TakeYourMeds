@@ -18,11 +18,7 @@ void main() {
       MoodPalette.light,
       MoodPalette.dark,
     ]) {
-      for (final Mood mood in <Mood>[
-        Mood.good,
-        Mood.meh,
-        Mood.bad,
-      ]) {
+      for (final Mood mood in <Mood>[Mood.good, Mood.meh, Mood.bad]) {
         final double ratio = _contrastRatio(
           palette.backgroundFor(mood),
           palette.foregroundFor(mood),
@@ -37,11 +33,7 @@ void main() {
   });
 
   test('mood icons are distinct', () {
-    final Set<IconData> icons = {
-      Mood.good.icon,
-      Mood.meh.icon,
-      Mood.bad.icon,
-    };
+    final Set<IconData> icons = {Mood.good.icon, Mood.meh.icon, Mood.bad.icon};
     expect(icons.length, 3);
   });
 }

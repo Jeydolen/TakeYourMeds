@@ -77,8 +77,9 @@ Future<_SelectionHolder> _openDialog(
                     onPressed: () async {
                       holder.selection = await showDialog<ImportSelection>(
                         context: context,
-                        builder: (_) =>
-                            ImportSelectionDialog(data: _data(skipped: skipped)),
+                        builder: (_) => ImportSelectionDialog(
+                          data: _data(skipped: skipped),
+                        ),
                       );
                     },
                     child: const Text('open'),
@@ -120,8 +121,7 @@ void main() {
     // Every medication checkbox and every category switch is on.
     expect(_checkboxes(tester), hasLength(2));
     expect(
-      _checkboxes(tester)
-          .every((CheckboxListTile tile) => tile.value ?? false),
+      _checkboxes(tester).every((CheckboxListTile tile) => tile.value ?? false),
       isTrue,
     );
     expect(_switches(tester), hasLength(3));
@@ -149,16 +149,18 @@ void main() {
     expect(holder.selection, isNull);
   });
 
-  testWidgets('"select none" clears every medication checkbox',
-      (WidgetTester tester) async {
+  testWidgets('"select none" clears every medication checkbox', (
+    WidgetTester tester,
+  ) async {
     final _SelectionHolder holder = await _openDialog(tester);
 
     await tester.tap(find.widgetWithText(TextButton, 'Select none'));
     await tester.pumpAndSettle();
 
     expect(
-      _checkboxes(tester)
-          .every((CheckboxListTile tile) => !(tile.value ?? false)),
+      _checkboxes(
+        tester,
+      ).every((CheckboxListTile tile) => !(tile.value ?? false)),
       isTrue,
     );
 
@@ -168,8 +170,9 @@ void main() {
     expect(holder.selection!.medUids, isEmpty);
   });
 
-  testWidgets('"select all" restores every medication checkbox',
-      (WidgetTester tester) async {
+  testWidgets('"select all" restores every medication checkbox', (
+    WidgetTester tester,
+  ) async {
     final _SelectionHolder holder = await _openDialog(tester);
 
     await tester.tap(find.widgetWithText(TextButton, 'Select none'));
@@ -178,8 +181,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      _checkboxes(tester)
-          .every((CheckboxListTile tile) => tile.value ?? false),
+      _checkboxes(tester).every((CheckboxListTile tile) => tile.value ?? false),
       isTrue,
     );
 
@@ -189,8 +191,9 @@ void main() {
     expect(holder.selection!.medUids, <String>{'uid-1', 'uid-2'});
   });
 
-  testWidgets('unchecking a medication removes it from the selection',
-      (WidgetTester tester) async {
+  testWidgets('unchecking a medication removes it from the selection', (
+    WidgetTester tester,
+  ) async {
     final _SelectionHolder holder = await _openDialog(tester);
 
     await tester.tap(find.byType(CheckboxListTile).first);
@@ -202,8 +205,9 @@ void main() {
     expect(holder.selection!.medUids, <String>{'uid-2'});
   });
 
-  testWidgets('category switches toggle whole sections',
-      (WidgetTester tester) async {
+  testWidgets('category switches toggle whole sections', (
+    WidgetTester tester,
+  ) async {
     final _SelectionHolder holder = await _openDialog(tester);
 
     // Turn the events switch off (first SwitchListTile).
@@ -218,8 +222,9 @@ void main() {
     expect(holder.selection!.reminders, isTrue);
   });
 
-  testWidgets('shows the parsed counts and the skipped report',
-      (WidgetTester tester) async {
+  testWidgets('shows the parsed counts and the skipped report', (
+    WidgetTester tester,
+  ) async {
     await _openDialog(tester, skipped: 2);
 
     expect(find.text('Select data to import'), findsOneWidget);
@@ -227,14 +232,12 @@ void main() {
       find.text('2 meds · 0 events · 0 moods · 0 reminders'),
       findsOneWidget,
     );
-    expect(
-      find.text('2 skipped (invalid or orphaned)'),
-      findsOneWidget,
-    );
+    expect(find.text('2 skipped (invalid or orphaned)'), findsOneWidget);
   });
 
-  testWidgets('warns that existing medications will be overwritten',
-      (WidgetTester tester) async {
+  testWidgets('warns that existing medications will be overwritten', (
+    WidgetTester tester,
+  ) async {
     await _openDialog(tester);
 
     // The merge rewrites the editable fields of medications already in the
@@ -248,8 +251,9 @@ void main() {
     );
   });
 
-  testWidgets('medication titles carry the localized unit',
-      (WidgetTester tester) async {
+  testWidgets('medication titles carry the localized unit', (
+    WidgetTester tester,
+  ) async {
     await _openDialog(tester);
 
     // The unit key goes through tr() ("mg" resolves in every locale;

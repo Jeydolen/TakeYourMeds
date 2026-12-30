@@ -7,8 +7,7 @@ const _allDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 Map<String, bool> noDaySelected() => {for (final day in _allDays) day: false};
 
-Map<String, bool> only(String day) =>
-    {for (final d in _allDays) d: d == day};
+Map<String, bool> only(String day) => {for (final d in _allDays) d: d == day};
 
 Map<String, bool> everyDay() => {for (final day in _allDays) day: true};
 
@@ -83,19 +82,21 @@ void main() {
       expect(json['recurrent'], 0);
     });
 
-    test('non-recurrent reminders get NULL in days, never the string "null"',
-        () {
-      // Regression: jsonEncode of a missing key used to store the literal
-      // string "null" into a TEXT column.
-      final json = Reminder(
-        enabled: true,
-        recurrent: false,
-        time: time,
-        days: const ['mon'],
-      ).toJson();
+    test(
+      'non-recurrent reminders get NULL in days, never the string "null"',
+      () {
+        // Regression: jsonEncode of a missing key used to store the literal
+        // string "null" into a TEXT column.
+        final json = Reminder(
+          enabled: true,
+          recurrent: false,
+          time: time,
+          days: const ['mon'],
+        ).toJson();
 
-      expect(json['days'], isNull);
-    });
+        expect(json['days'], isNull);
+      },
+    );
 
     test('recurrent reminder with selected days stores their JSON list', () {
       final json = Reminder(

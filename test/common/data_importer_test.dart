@@ -163,7 +163,11 @@ void main() {
     test('moods alone still discriminate the format', () {
       final ParsedData v3 = DataImporter.parse(<String, dynamic>{
         'moods': <Map<String, dynamic>>[
-          {'iso8601_date': '2024-01-15T09:00:00.000', 'mood': 1, 'mood_string': 'good'},
+          {
+            'iso8601_date': '2024-01-15T09:00:00.000',
+            'mood': 1,
+            'mood_string': 'good',
+          },
         ],
       });
       expect(v3.format, ImportFileFormat.v3);
@@ -325,22 +329,32 @@ void main() {
     });
 
     test('invalid documents raise ImportFormatException', () {
-      expect(() => DataImporter.parse('not a map'),
-          throwsA(isA<ImportFormatException>()));
-      expect(() => DataImporter.parse(<String, dynamic>{}),
-          throwsA(isA<ImportFormatException>()));
-      expect(() => DataImporter.parse(<String, dynamic>{
-        'unknown_table': <dynamic>[],
-      }), throwsA(isA<ImportFormatException>()));
+      expect(
+        () => DataImporter.parse('not a map'),
+        throwsA(isA<ImportFormatException>()),
+      );
+      expect(
+        () => DataImporter.parse(<String, dynamic>{}),
+        throwsA(isA<ImportFormatException>()),
+      );
+      expect(
+        () =>
+            DataImporter.parse(<String, dynamic>{'unknown_table': <dynamic>[]}),
+        throwsA(isA<ImportFormatException>()),
+      );
 
       // A table that is present but not a list is corrupted/truncated
       // data: a clean ImportFormatException, not an uncaught TypeError.
-      expect(() => DataImporter.parse(<String, dynamic>{
-        'meds': 'oups',
-      }), throwsA(isA<ImportFormatException>()));
-      expect(() => DataImporter.parse(<String, dynamic>{
-        'events': <String, dynamic>{},
-      }), throwsA(isA<ImportFormatException>()));
+      expect(
+        () => DataImporter.parse(<String, dynamic>{'meds': 'oups'}),
+        throwsA(isA<ImportFormatException>()),
+      );
+      expect(
+        () => DataImporter.parse(<String, dynamic>{
+          'events': <String, dynamic>{},
+        }),
+        throwsA(isA<ImportFormatException>()),
+      );
     });
 
     test('unreadable rows are skipped and counted, not fatal', () {
@@ -355,7 +369,11 @@ void main() {
           {'uid': 'b', 'iso8601_date': 'not a date', 'quantity': 1},
         ],
         'moods': <Map<String, dynamic>>[
-          {'iso8601_date': '2024-01-15T09:00:00.000', 'mood': 999, 'mood_string': 'none'},
+          {
+            'iso8601_date': '2024-01-15T09:00:00.000',
+            'mood': 999,
+            'mood_string': 'none',
+          },
         ],
       });
 
@@ -377,8 +395,11 @@ void main() {
         ],
       });
 
-      expect(data.meds.map((Medication m) => m.dose).toList(),
-          <double>[2.5, 3, 4.5]);
+      expect(data.meds.map((Medication m) => m.dose).toList(), <double>[
+        2.5,
+        3,
+        4.5,
+      ]);
     });
 
     test('missing uid is regenerated as a UUID v4', () {
@@ -413,7 +434,12 @@ void main() {
       final ParsedData data = DataImporter.parse(<String, dynamic>{
         'meds': <Map<String, dynamic>>[
           {'name': 'A', 'dose': 1, 'favorite': true, 'active': '1', 'uid': 'a'},
-          {'name': 'B', 'dose': 1, 'favorite': '0', 'uid': 'b'}, // active missing
+          {
+            'name': 'B',
+            'dose': 1,
+            'favorite': '0',
+            'uid': 'b',
+          }, // active missing
         ],
       });
 
@@ -441,7 +467,11 @@ void main() {
       final ParsedData data = DataImporter.parse(<String, dynamic>{
         'events': <Map<String, dynamic>>[
           {'med_uid': 'a', 'date': '2024-01-15T08:00:00.000', 'quantity': '2'},
-          {'med_uid': 'a', 'date': '2024-01-15T09:00:00.000', 'quantity': '1.0'},
+          {
+            'med_uid': 'a',
+            'date': '2024-01-15T09:00:00.000',
+            'quantity': '1.0',
+          },
           {'med_uid': 'a', 'date': '2024-01-15T10:00:00.000', 'quantity': null},
         ],
       });
@@ -586,41 +616,43 @@ void main() {
       expect(aspirin.orderInt, 1);
     });
 
-    test('an existing medication is upserted on uid, keeping its identity',
-        () async {
-      final AppDatabase database = _newDatabase();
-      await database
-          .into(database.meds)
-          .insert(
-            MedCompanion.insert(
-              uid: 'uid-1',
-              name: 'Old name',
-              dose: 100,
-              unit: 'mg',
-              orderInt: 7,
-              favorite: const Value(1),
-              active: const Value(0),
-            ),
-          );
+    test(
+      'an existing medication is upserted on uid, keeping its identity',
+      () async {
+        final AppDatabase database = _newDatabase();
+        await database
+            .into(database.meds)
+            .insert(
+              MedCompanion.insert(
+                uid: 'uid-1',
+                name: 'Old name',
+                dose: 100,
+                unit: 'mg',
+                orderInt: 7,
+                favorite: const Value(1),
+                active: const Value(0),
+              ),
+            );
 
-      final ParsedData data = DataImporter.parse(v3Document);
-      final ImportSummary summary = await DataImporter.merge(
-        data,
-        const ImportSelection(medUids: {'uid-1'}),
-        database,
-      );
+        final ParsedData data = DataImporter.parse(v3Document);
+        final ImportSummary summary = await DataImporter.merge(
+          data,
+          const ImportSelection(medUids: {'uid-1'}),
+          database,
+        );
 
-      expect(summary.meds, 1);
+        expect(summary.meds, 1);
 
-      final MedRow row = await database.select(database.meds).getSingle();
-      // Editable fields are rewritten...
-      expect(row.name, 'Ibuprofen');
-      expect(row.dose, 500);
-      // ...identity fields are preserved.
-      expect(row.favorite, 1);
-      expect(row.active, 0);
-      expect(row.orderInt, 7);
-    });
+        final MedRow row = await database.select(database.meds).getSingle();
+        // Editable fields are rewritten...
+        expect(row.name, 'Ibuprofen');
+        expect(row.dose, 500);
+        // ...identity fields are preserved.
+        expect(row.favorite, 1);
+        expect(row.active, 0);
+        expect(row.orderInt, 7);
+      },
+    );
 
     test('unselected medications are left untouched', () async {
       final AppDatabase database = _newDatabase();
@@ -641,13 +673,22 @@ void main() {
     test('re-importing the same document is a data no-op', () async {
       final AppDatabase database = _newDatabase();
       final ParsedData data = DataImporter.parse(v3Document);
-      const ImportSelection selection =
-          ImportSelection(medUids: {'uid-1', 'uid-2'});
+      const ImportSelection selection = ImportSelection(
+        medUids: {'uid-1', 'uid-2'},
+      );
 
-      final ImportSummary first = await DataImporter.merge(data, selection, database);
+      final ImportSummary first = await DataImporter.merge(
+        data,
+        selection,
+        database,
+      );
       expect(first.isEmpty, isFalse);
 
-      final ImportSummary second = await DataImporter.merge(data, selection, database);
+      final ImportSummary second = await DataImporter.merge(
+        data,
+        selection,
+        database,
+      );
       // Everything deduplicates, including the medications: a row that
       // already carries the file's values is not rewritten nor counted.
       expect(second.isEmpty, isTrue);
@@ -687,7 +728,9 @@ void main() {
       // uid-1's event and reminder are excluded despite the med existing.
       expect(summary.skipped, 2);
       expect(await database.select(database.events).get(), isEmpty);
-      final List<ReminderRow> rows = await database.select(database.reminders).get();
+      final List<ReminderRow> rows = await database
+          .select(database.reminders)
+          .get();
       expect(rows, hasLength(1));
       expect(rows.single.medUid, isNull); // medication-agnostic reminder only
     });
@@ -742,7 +785,9 @@ void main() {
       );
 
       expect(summary.reminders, 2);
-      final List<ReminderRow> rows = await database.select(database.reminders).get();
+      final List<ReminderRow> rows = await database
+          .select(database.reminders)
+          .get();
       final ReminderRow recurrent = rows.firstWhere(
         (ReminderRow r) => r.medUid == 'uid-1',
       );
@@ -848,7 +893,11 @@ void main() {
           {'name': 'Ibuprofen', 'dose': 500, 'unit': 'mg', 'uid': 'uid-1'},
         ],
         'events': <Map<String, dynamic>>[
-          {'uid': 'uid-1', 'iso8601_date': '2024-01-15T08:00:00.000', 'quantity': 1},
+          {
+            'uid': 'uid-1',
+            'iso8601_date': '2024-01-15T08:00:00.000',
+            'quantity': 1,
+          },
         ],
         'reminders': <Map<String, dynamic>>[
           {

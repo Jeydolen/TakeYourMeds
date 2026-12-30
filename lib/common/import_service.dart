@@ -10,12 +10,7 @@ enum ImportOutcome { loaded, canceled, invalidFormat, failed }
 
 /// Result returned by [ImportService].
 class ImportResult {
-  const ImportResult._(
-    this.outcome, {
-    this.data,
-    this.fileName,
-    this.error,
-  });
+  const ImportResult._(this.outcome, {this.data, this.fileName, this.error});
 
   /// A JSON document was decoded successfully. [data] is the decoded JSON
   /// (a `Map<String, dynamic>` for exports produced by this app). [fileName]

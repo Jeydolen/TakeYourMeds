@@ -145,7 +145,6 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
       final ImportSummary summary;
       try {
         summary = await DataImporter.merge(parsed, selection, appDatabase);
-
       } catch (_) {
         // A failed transaction (locked or corrupt database, ...) must not
         // crash the app: the merge runs in a single transaction, so the
@@ -195,7 +194,7 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
     if (!context.mounted) {
       return;
     }
-    
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
