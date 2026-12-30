@@ -35,11 +35,16 @@ class AddMedPage extends StatefulWidget {
 }
 
 class AddMedPageState extends State<AddMedPage> {
-  Medication? editing;
+  Medication? existingMed;
+
   bool _routeArgumentsRead = false;
+
   Unit dropdownValue = Unit.values.first;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
   final Map<String, dynamic> formData = {};
+
   Color? color;
 
   @override
@@ -51,11 +56,13 @@ class AddMedPageState extends State<AddMedPage> {
     if (_routeArgumentsRead) {
       return;
     }
+
     _routeArgumentsRead = true;
-    editing = ModalRoute.of(context)?.settings.arguments as Medication?;
-    if (editing != null) {
-      dropdownValue = editing!.unit;
-      color = editing!.color == null ? null : Color(editing!.color!);
+
+    existingMed = ModalRoute.of(context)?.settings.arguments as Medication?;
+    if (existingMed != null) {
+      dropdownValue = existingMed!.unit;
+      color = existingMed!.color == null ? null : Color(existingMed!.color!);
     }
   }
 
@@ -68,8 +75,8 @@ class AddMedPageState extends State<AddMedPage> {
     // colour is stored as ARGB.
     final int? medColor = color?.toARGB32();
 
-    if (editing != null) {
-      final Medication updated = editing!.copyWith(
+    if (existingMed != null) {
+      final Medication updated = existingMed!.copyWith(
         name: formData["name"] as String,
         dose: formData["dose"] as double,
         unit: dropdownValue,
@@ -77,6 +84,7 @@ class AddMedPageState extends State<AddMedPage> {
         color: medColor,
       );
       await MedRepository.update(updated);
+
       if (mounted) {
         Navigator.pop(context, updated);
       }
@@ -140,14 +148,14 @@ class AddMedPageState extends State<AddMedPage> {
       if (field != "unit") {
         final bool isDose = f == Field.dose;
         formField = TextFormField(
-          initialValue: editing != null
+          initialValue: existingMed != null
               ? (field == "name"
-                  ? editing!.name
-                  : field == "dose"
-                      ? editing!.formattedDose
-                      : field == "notes"
-                          ? editing!.notes
-                          : null)
+                    ? existingMed!.name
+                    : field == "dose"
+                    ? existingMed!.formattedDose
+                    : field == "notes"
+                    ? existingMed!.notes
+                    : null)
               : (field == "notes" ? "/" : null),
           keyboardType: f.inputType,
           decoration: InputDecoration(labelText: field.tr().capitalize()),
@@ -213,7 +221,9 @@ class AddMedPageState extends State<AddMedPage> {
         : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
 
     return Scaffold(
-      appBar: AppBar(title: Text((editing != null ? "edit_med" : "add_med").tr())),
+      appBar: AppBar(
+        title: Text((existingMed != null ? "edit_med" : "add_med").tr()),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
