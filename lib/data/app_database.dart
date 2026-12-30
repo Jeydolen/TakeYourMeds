@@ -114,17 +114,17 @@ class AppDatabase extends _$AppDatabase {
   /// never drop or modify existing rows.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onUpgrade: (migrator, fromVersion, toVersion) async {
-          if (fromVersion < 1) {
-            await migrator.createAll();
-          }
-          if (fromVersion < 2) {
-            // Rebuild `meds` with the REAL dose column and copy every row
-            // across; SQLite converts the old INTEGER values to REAL.
-            await migrator.alterTable(TableMigration(meds));
-          }
-        },
-      );
+    onUpgrade: (migrator, fromVersion, toVersion) async {
+      if (fromVersion < 1) {
+        await migrator.createAll();
+      }
+      if (fromVersion < 2) {
+        // Rebuild `meds` with the REAL dose column and copy every row
+        // across; SQLite converts the old INTEGER values to REAL.
+        await migrator.alterTable(TableMigration(meds));
+      }
+    },
+  );
 }
 
 /// Opens (or reuses) the app database at `<documents>/take_your_meds.db`.

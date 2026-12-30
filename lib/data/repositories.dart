@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/med_event.dart';
@@ -11,6 +12,22 @@ import 'package:take_your_meds/common/reminder.dart';
 import 'app_database.dart';
 
 export 'app_database.dart' show AppDatabase, isDatabaseAvailable;
+
+/// Database-wide reset used by the "reset database" action in the misc page.
+///
+/// Deletes every row of every table in a single transaction, so the database
+/// is never left half-empty: either everything is gone or nothing is. The
+/// schema itself is untouched — the app can keep writing right away.
+abstract final class DatabaseRepository {
+  static Future<void> resetAll(AppDatabase database) async {
+    await database.transaction(() async {
+      await database.delete(database.meds).go();
+      await database.delete(database.events).go();
+      await database.delete(database.moods).go();
+      await database.delete(database.reminders).go();
+    });
+  }
+}
 
 /// Medication persistence.
 ///
@@ -347,9 +364,10 @@ abstract final class MoodRepository {
 /// the single source of truth.
 abstract final class ReminderRepository {
   static Reminder fromRow(ReminderRow data) {
-    final List<String> days = (data.days == null)
-        ? const <String>[]
-        : (jsonDecode(data.days!) as List<dynamic>).cast<String>();
+    // Tolerant parsing: current rows store a JSON list of day keys, but
+    // legacy (v2.1.0) installs also carry a JSON object like
+    // {"mon": true, ...} — Day.parseDays absorbs both instead of crashing.
+    final List<String> days = Day.parseDays(data.days);
 
     return Reminder(
       id: data.id,

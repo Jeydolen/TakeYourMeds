@@ -27,8 +27,7 @@ void main() {
       expect(Event.escapeCsvField('vitamine, C'), '"vitamine, C"');
     });
 
-    test('value containing a double quote doubles it and wraps the field',
-        () {
+    test('value containing a double quote doubles it and wraps the field', () {
       expect(Event.escapeCsvField('say "hi"'), '"say ""hi"""');
     });
 
@@ -67,7 +66,13 @@ void main() {
     });
 
     test('fields containing commas are escaped per RFC 4180', () {
-      final commaMed = Medication('Vitamine C, forte', 1, Unit.mg, '/', 'uid-2');
+      final commaMed = Medication(
+        'Vitamine C, forte',
+        1,
+        Unit.mg,
+        '/',
+        'uid-2',
+      );
       final row = MedEvent(commaMed, 3, time, null).toCSV().split('\n')[0];
 
       expect(row.startsWith('"Vitamine C, forte",'), isTrue);
@@ -91,6 +96,23 @@ void main() {
       final event = MoodEvent(Mood.good, time);
       expect(event.csvHeaders, MoodEvent.headers);
       expect(Event.escapeCsvField('a,b'), '"a,b"');
+    });
+  });
+
+  group('MedEvent constructor validation', () {
+    // The assert is stripped in release builds: keep the guarantee.
+    test('rejects a negative quantity', () {
+      final med = Medication('Aspirine', 2, Unit.mg, '/', 'uid-1');
+      expect(
+        () => MedEvent(med, -1, time, null),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('accepts a zero quantity', () {
+      final med = Medication('Aspirine', 2, Unit.mg, '/', 'uid-1');
+      final event = MedEvent(med, 0, time, null);
+      expect(event.quantity, 0);
     });
   });
 }

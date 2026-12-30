@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:take_your_meds/common/reminder.dart';
 import 'package:take_your_meds/data/app_database.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
@@ -143,4 +144,38 @@ void main() {
       },
     );
   }
+
+  test('legacy object-form reminder days are tolerated when reading', () {
+    // v2.1.0 stored days as a JSON object of active day flags. Reading such
+    // rows must not crash: the object is absorbed into canonical day keys.
+    final ReminderRow row = ReminderRow(
+      id: 1,
+      enabled: 1,
+      recurrent: 1,
+      time: '2024-01-15T08:00:00.000',
+      days: '{"mon":true,"wed":true,"sun":false}',
+      medUid: 'uid-1',
+    );
+
+    final Reminder reminder = ReminderRepository.fromRow(row);
+    expect(reminder.days, <String>['mon', 'wed']);
+    expect(reminder.enabled, isTrue);
+    expect(reminder.recurrent, isTrue);
+    expect(reminder.time, DateTime(2024, 1, 15, 8));
+  });
+
+  test('current list-form reminder days are still parsed', () {
+    final ReminderRow row = ReminderRow(
+      id: 2,
+      enabled: 1,
+      recurrent: 0,
+      time: '2024-01-16T20:00:00.000',
+      days: '["mon","wed"]',
+      medUid: null,
+    );
+
+    final Reminder reminder = ReminderRepository.fromRow(row);
+    expect(reminder.days, <String>['mon', 'wed']);
+    expect(reminder.medUid, null); // drift's `isNull` shadows matcher's
+  });
 }

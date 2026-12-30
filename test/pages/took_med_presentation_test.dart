@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,40 +9,21 @@ import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/pages/took_med_presentation.dart';
 
-/// In-memory translations for the take-medication form.
-class _FixtureAssetLoader extends AssetLoader {
-  const _FixtureAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    return const <String, dynamic>{
-      'took_med': 'Took {}',
-      'med_name': 'Name: {}',
-      'med_dosage': 'Dosage: {} {}',
-      'med_notes': 'Notes: {}',
-      'mg': 'mg',
-      'select_time': 'Change time',
-      'change_day': 'Change day',
-      'quantity': 'Quantity',
-      'reason': 'Reason',
-      'no_empty_value': "Value can't be empty!",
-      'add_summary': 'Add to summary',
-    };
-  }
-}
-
 Future<void> _pumpPresentation(
   WidgetTester tester, {
   required Medication medication,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  // The rootBundle asset cache leaks an unresolved future across tests under
+  // fake-async (every test after the first would hang on Localizations), so
+  // evict the translation asset to force a fresh load within this test.
+  rootBundle.evict('assets/translations/en.json');
   await EasyLocalization.ensureInitialized();
 
   await tester.pumpWidget(
     EasyLocalization(
-      supportedLocales: const <Locale>[Locale('fr'), Locale('en')],
+      supportedLocales: const <Locale>[Locale('en')],
       path: 'assets/translations',
-      assetLoader: const _FixtureAssetLoader(),
       child: Builder(
         builder: (BuildContext context) => MaterialApp(
           locale: context.locale,

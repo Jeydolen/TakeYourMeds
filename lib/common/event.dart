@@ -23,7 +23,8 @@ abstract class Event {
     }
 
     final text = value.toString();
-    final needsQuotes = text.contains('"') ||
+    final needsQuotes =
+        text.contains('"') ||
         text.contains(',') ||
         text.contains('\n') ||
         text.contains('\r');

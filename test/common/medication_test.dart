@@ -131,4 +131,45 @@ void main() {
       expect(original.copyWith(dose: 0.125).dose, 0.125);
     });
   });
+
+  group('Medication constructor validation', () {
+    // The asserts above are stripped in release builds; the constructor
+    // must keep rejecting invalid values in production too.
+    test('rejects an empty name', () {
+      expect(
+        () => Medication('', 500, Unit.mg, '/', 'uid-1'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('rejects a negative dose', () {
+      expect(
+        () => Medication('Aspirine', -2, Unit.mg, '/', 'uid-1'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('rejects a non-finite dose', () {
+      expect(
+        () => Medication('Aspirine', double.nan, Unit.mg, '/', 'uid-1'),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(
+        () => Medication('Aspirine', double.infinity, Unit.mg, '/', 'uid-1'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('rejects a negative list position', () {
+      expect(
+        () => Medication('Aspirine', 2, Unit.mg, '/', 'uid-1', orderInt: -1),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('accepts zero dose and zero position', () {
+      final Medication med = Medication('Aspirine', 0, Unit.mg, '/', 'uid-1');
+      expect(med.dose, 0);
+    });
+  });
 }

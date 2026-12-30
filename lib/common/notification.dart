@@ -7,8 +7,13 @@ class Notification {
   DateTime time = DateTime.now();
   List<Day> periodicDays = [];
 
-  Notification(this.title, this.body,
-      {DateTime? time, List<Day>? days, this.payload}) {
+  Notification(
+    this.title,
+    this.body, {
+    DateTime? time,
+    List<Day>? days,
+    this.payload,
+  }) {
     if (time != null) {
       this.time = time;
     }

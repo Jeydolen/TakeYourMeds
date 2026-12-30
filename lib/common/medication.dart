@@ -95,8 +95,28 @@ class Medication {
     this.favorite = false,
     this.active = true,
     this.orderInt = 0,
-  })  : assert(name.isNotEmpty),
-        assert(dose >= 0);
+  }) {
+    // Explicit checks instead of asserts: asserts are stripped in release
+    // builds, and in debug they would throw an AssertionError instead of
+    // the same ArgumentError in every build mode.
+    if (name.isEmpty) {
+      throw ArgumentError.value(
+        name,
+        'name',
+        'A medication name can not be empty.',
+      );
+    }
+    if (!dose.isFinite || dose < 0) {
+      throw ArgumentError.value(dose, 'dose', 'A dose can not be negative.');
+    }
+    if (orderInt < 0) {
+      throw ArgumentError.value(
+        orderInt,
+        'orderInt',
+        'The list position can not be negative.',
+      );
+    }
+  }
 
   String get formattedDose => formatDose(dose);
 
