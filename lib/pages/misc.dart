@@ -29,7 +29,6 @@ class MiscPageState extends State<MiscPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Alarms + mood tracker + data tools (import/export, reset)
     return Scaffold(
       key: key,
       appBar: AppBar(title: const Text("misc").tr()),
