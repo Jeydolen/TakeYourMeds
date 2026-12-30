@@ -9,7 +9,7 @@ class MedEvent extends Event {
     "time",
     "date",
     "iso8601_date",
-    "reason"
+    "reason",
   ];
   static final List header = [...Medication.keys, ...MedEvent.keys];
 
@@ -26,19 +26,16 @@ class MedEvent extends Event {
   String get time => DateFormat.Hm().format(_time);
   String get uid => medication.uid;
 
-  MedEvent(
-    this.medication,
-    this.quantity,
-    this._time,
-    this.reason, {
-    this.id,
-  }) {
+  MedEvent(this.medication, this.quantity, this._time, this.reason, {this.id}) {
     // Explicit check instead of an assert: asserts are stripped in release
     // builds, and in debug they would throw an AssertionError instead of
     // the same ArgumentError in every build mode.
     if (quantity < 0) {
       throw ArgumentError.value(
-          quantity, 'quantity', 'An event quantity can never be negative.');
+        quantity,
+        'quantity',
+        'An event quantity can never be negative.',
+      );
     }
   }
 

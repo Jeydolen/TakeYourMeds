@@ -29,10 +29,7 @@ Future<AppDatabase> _seededDatabase() async {
   return database;
 }
 
-Future<void> _pumpResetWidget(
-  WidgetTester tester,
-  AppDatabase database,
-) async {
+Future<void> _pumpResetWidget(WidgetTester tester, AppDatabase database) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
 
   // The rootBundle asset cache leaks an unresolved future across tests under
@@ -51,9 +48,7 @@ Future<void> _pumpResetWidget(
           locale: context.locale,
           supportedLocales: context.supportedLocales,
           localizationsDelegates: context.localizationDelegates,
-          home: Scaffold(
-            body: ResetDatabaseWidget(database: database),
-          ),
+          home: Scaffold(body: ResetDatabaseWidget(database: database)),
         ),
       ),
     ),
@@ -63,17 +58,20 @@ Future<void> _pumpResetWidget(
 }
 
 void main() {
-  const MethodChannel notificationsChannel =
-      MethodChannel('awesome_notifications');
+  const MethodChannel notificationsChannel = MethodChannel(
+    'awesome_notifications',
+  );
   final List<String> nativeCalls = <String>[];
 
   setUp(() {
     nativeCalls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(notificationsChannel, (MethodCall call) async {
-      nativeCalls.add(call.method);
-      return true;
-    });
+        .setMockMethodCallHandler(notificationsChannel, (
+          MethodCall call,
+        ) async {
+          nativeCalls.add(call.method);
+          return true;
+        });
   });
 
   tearDown(() {
@@ -81,7 +79,9 @@ void main() {
         .setMockMethodCallHandler(notificationsChannel, null);
   });
 
-  testWidgets('canceling the dialog keeps the data', (WidgetTester tester) async {
+  testWidgets('canceling the dialog keeps the data', (
+    WidgetTester tester,
+  ) async {
     final AppDatabase database = await _seededDatabase();
     addTearDown(database.close);
 
@@ -106,8 +106,9 @@ void main() {
     expect(nativeCalls, isEmpty);
   });
 
-  testWidgets('confirming wipes the database and reports it',
-      (WidgetTester tester) async {
+  testWidgets('confirming wipes the database and reports it', (
+    WidgetTester tester,
+  ) async {
     final AppDatabase database = await _seededDatabase();
     addTearDown(database.close);
 

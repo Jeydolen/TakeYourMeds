@@ -101,15 +101,20 @@ class Medication {
     // the same ArgumentError in every build mode.
     if (name.isEmpty) {
       throw ArgumentError.value(
-          name, 'name', 'A medication name can not be empty.');
+        name,
+        'name',
+        'A medication name can not be empty.',
+      );
     }
     if (!dose.isFinite || dose < 0) {
-      throw ArgumentError.value(
-          dose, 'dose', 'A dose can not be negative.');
+      throw ArgumentError.value(dose, 'dose', 'A dose can not be negative.');
     }
     if (orderInt < 0) {
       throw ArgumentError.value(
-          orderInt, 'orderInt', 'The list position can not be negative.');
+        orderInt,
+        'orderInt',
+        'The list position can not be negative.',
+      );
     }
   }
 
