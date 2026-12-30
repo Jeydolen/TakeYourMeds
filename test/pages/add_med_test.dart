@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flex_color_picker/flex_color_picker.dart' show ColorPicker;
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show MethodCall, MethodChannel, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:take_your_meds/common/enums/unit.dart';
+import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
+import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/pages/add_med.dart';
 
 Future<void> _pumpAddMed(WidgetTester tester) async {
@@ -43,6 +48,69 @@ Finder _fieldWithLabel(String label) {
 
 String _fieldText(WidgetTester tester, Finder field) {
   return tester.widget<TextField>(field).controller!.text;
+}
+
+/// Mocks path_provider so the global appDatabase (file-backed) can be
+/// opened inside a widget test.
+void _mockPathProvider() {
+  final Directory tempDir = Directory.systemTemp.createTempSync('tam_db');
+  addTearDown(() => tempDir.deleteSync(recursive: true));
+
+  const MethodChannel pathChannel =
+      MethodChannel('plugins.flutter.io/path_provider');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(pathChannel, (MethodCall call) async {
+    if (call.method == 'getApplicationDocumentsDirectory') {
+      return tempDir.path;
+    }
+    return null;
+  });
+  addTearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, null);
+  });
+}
+
+Future<void> _pumpEditMed(WidgetTester tester, Medication med) async {
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  rootBundle.evict('assets/translations/en.json');
+  await EasyLocalization.ensureInitialized();
+
+  await tester.pumpWidget(
+    EasyLocalization(
+      supportedLocales: const <Locale>[Locale('en')],
+      path: 'assets/translations',
+      child: Builder(
+        builder: (BuildContext context) => MaterialApp(
+          locale: context.locale,
+          supportedLocales: context.supportedLocales,
+          localizationsDelegates: context.localizationDelegates,
+          theme: buildAppTheme(lightColorScheme),
+          routes: <String, WidgetBuilder>{
+            '/': (_) => Scaffold(
+              body: Builder(
+                builder: (BuildContext innerContext) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pushNamed(
+                      innerContext,
+                      '/edit_med',
+                      arguments: med,
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+            '/edit_med': (_) => const AddMedPage(),
+          },
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -156,5 +224,107 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ColorPicker), findsNothing);
+  });
+
+  testWidgets('edit mode pre-fills name, dose, notes and unit', (
+    WidgetTester tester,
+  ) async {
+    await _pumpEditMed(
+      tester,
+      Medication(
+        'Aspirine',
+        2.5,
+        Unit.mg,
+        'after meals',
+        'uid-1',
+        id: 1,
+        orderInt: 3,
+        favorite: true,
+      ),
+    );
+
+    expect(_fieldText(tester, _fieldWithLabel('Name')), 'Aspirine');
+    expect(_fieldText(tester, _fieldWithLabel('Dose')), '2.5');
+    expect(_fieldText(tester, _fieldWithLabel('Notes')), 'after meals');
+    expect(find.text('mg'), findsWidgets);
+  });
+
+  testWidgets('add mode shows the add title', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAddMed(tester);
+    expect(find.text('Add medication'), findsOneWidget);
+  });
+
+  testWidgets('edit mode shows the edit title', (
+    WidgetTester tester,
+  ) async {
+    await _pumpEditMed(
+      tester,
+      Medication('Aspirine', 2.5, Unit.mg, '/', 'uid-1', id: 1),
+    );
+    expect(find.text('Edit medication'), findsOneWidget);
+  });
+
+  testWidgets('edit mode pre-initializes the color from the medication', (
+    WidgetTester tester,
+  ) async {
+    await _pumpEditMed(
+      tester,
+      Medication(
+        'Aspirine',
+        2.5,
+        Unit.mg,
+        '/',
+        'uid-1',
+        id: 1,
+        color: 0xFF123456,
+      ),
+    );
+
+    expect(find.text('Default (theme)'), findsNothing);
+    expect(find.text('#123456'), findsOneWidget);
+  });
+
+  testWidgets('edit mode updates the medication in the database', (
+    WidgetTester tester,
+  ) async {
+    _mockPathProvider();
+
+    final Medication inserted = await MedRepository.insert(
+      Medication(
+        'Aspirine',
+        2.5,
+        Unit.mg,
+        'after meals',
+        'uid-edit',
+        color: 0xFF123456,
+        orderInt: 7,
+      ),
+    );
+
+    await _pumpEditMed(
+      tester,
+      inserted.copyWith(favorite: true),
+    );
+
+    await tester.enterText(_fieldWithLabel('Name'), 'Ibuprofene');
+    await tester.enterText(_fieldWithLabel('Dose'), '500');
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Submit'));
+    await tester.pumpAndSettle();
+
+    final Medication? updated = await MedRepository.byUid('uid-edit');
+    expect(updated, isNotNull);
+    expect(updated!.name, 'Ibuprofene');
+    expect(updated.dose, 500);
+    expect(updated.unit, Unit.mg);
+    expect(updated.notes, 'after meals');
+    // Persistence-only fields are preserved by the update.
+    expect(updated.uid, 'uid-edit');
+    expect(updated.id, inserted.id);
+    expect(updated.orderInt, 7);
+    expect(updated.active, isTrue);
   });
 }

@@ -138,5 +138,7 @@
   "select_time": "Changer l'heure",
   "previous_day": "Jour précédent",
   "next_day": "Jour suivant",
-  "toggle_reminder": "Activer ou désactiver le rappel"
+  "toggle_reminder": "Activer ou désactiver le rappel",
+  "edit_med": "Modifier le médicament",
+  "edit_mode_hint": "Touchez un médicament pour le modifier"
 }

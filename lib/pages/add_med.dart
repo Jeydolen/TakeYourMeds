@@ -35,10 +35,21 @@ class AddMedPage extends StatefulWidget {
 }
 
 class AddMedPageState extends State<AddMedPage> {
+  Medication? editing;
   Unit dropdownValue = Unit.values.first;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final Map<String, dynamic> formData = {};
   Color? color;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    editing = ModalRoute.of(context)?.settings.arguments as Medication?;
+    if (editing != null) {
+      dropdownValue = editing!.unit;
+      color = editing!.color == null ? null : Color(editing!.color!);
+    }
+  }
 
   Future<void> saveData() async {
     if (!mounted) {
@@ -48,6 +59,21 @@ class AddMedPageState extends State<AddMedPage> {
     // A null colour means "use the theme surface"; any explicitly picked
     // colour is stored as ARGB.
     final int? medColor = color?.toARGB32();
+
+    if (editing != null) {
+      final Medication updated = editing!.copyWith(
+        name: formData["name"] as String,
+        dose: formData["dose"] as double,
+        unit: dropdownValue,
+        notes: (formData["notes"] as String?) ?? "",
+        color: medColor,
+      );
+      await MedRepository.update(updated);
+      if (mounted) {
+        Navigator.pop(context, updated);
+      }
+      return;
+    }
 
     final Medication inserted = await MedRepository.insert(
       Medication(
@@ -106,7 +132,15 @@ class AddMedPageState extends State<AddMedPage> {
       if (field != "unit") {
         final bool isDose = f == Field.dose;
         formField = TextFormField(
-          initialValue: field == "notes" ? "/" : null,
+          initialValue: editing != null
+              ? (field == "name"
+                  ? editing!.name
+                  : field == "dose"
+                      ? editing!.formattedDose
+                      : field == "notes"
+                          ? editing!.notes
+                          : null)
+              : (field == "notes" ? "/" : null),
           keyboardType: f.inputType,
           decoration: InputDecoration(labelText: field.tr().capitalize()),
           validator: (String? value) {
@@ -171,7 +205,7 @@ class AddMedPageState extends State<AddMedPage> {
         : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
 
     return Scaffold(
-      appBar: AppBar(title: Text("add_med".tr())),
+      appBar: AppBar(title: Text((editing != null ? "edit_med" : "add_med").tr())),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [

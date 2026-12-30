@@ -69,6 +69,18 @@ class MedsListState extends State<MedsList> {
     Navigator.pushNamed(context, "/med_presentation", arguments: med);
   }
 
+  Future<void> editMed(Medication med) async {
+    final Medication? updated = await Navigator.pushNamed<Medication>(
+      context,
+      '/edit_med',
+      arguments: med,
+    );
+    if (updated == null) return;
+    setState(() {
+      json[json.indexOf(med)] = updated;
+    });
+  }
+
   Future<void> addMed() async {
     Medication? result = await Navigator.pushNamed<Medication>(
       context,
@@ -151,7 +163,7 @@ class MedsListState extends State<MedsList> {
         : Colors.black;
   }
 
-  List<Widget> generateElements(List<Medication> json, Function onClick) {
+  List<Widget> generateElements(List<Medication> json) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
@@ -176,8 +188,14 @@ class MedsListState extends State<MedsList> {
         child: Card(
           margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
           color: backgroundColor,
+          shape: edit
+              ? RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: colors.outline, width: 1.5),
+                )
+              : null,
           child: ListTile(
-            onTap: edit ? null : () => onClick(element),
+            onTap: edit ? () => editMed(element) : () => showMed(element),
             contentPadding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
             title: Row(
               children: [
@@ -215,7 +233,7 @@ class MedsListState extends State<MedsList> {
                   IconButton(
                     tooltip: "remove_medication".tr(),
                     icon: Icon(Icons.delete, color: foregroundColor),
-                    onPressed: () => onClick(element),
+                    onPressed: () => removeMedDialog(element),
                   )
                 else
                   Tooltip(
@@ -260,6 +278,15 @@ class MedsListState extends State<MedsList> {
           ? emptyList()
           : Column(
               children: [
+                if (edit)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: Text(
+                      "edit_mode_hint".tr(),
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 Expanded(
                   child: ReorderableListView(
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -270,10 +297,7 @@ class MedsListState extends State<MedsList> {
                     // handles are now built explicitly by generateElements,
                     // so no widget overlaps the row buttons.
                     buildDefaultDragHandles: false,
-                    children: generateElements(
-                      json,
-                      edit ? removeMedDialog : showMed,
-                    ),
+                    children: generateElements(json),
                   ),
                 ),
                 SafeArea(
