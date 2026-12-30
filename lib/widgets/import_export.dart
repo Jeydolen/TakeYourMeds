@@ -32,7 +32,9 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
     if (_exporting) {
       return;
     }
+
     setState(() => _exporting = true);
+
     try {
       // Domain objects are serialized through their toJson(), which keeps the
       // exported shape close to the previous raw-row dump (see Medication and
@@ -80,38 +82,41 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
       return;
     }
     setState(() => _importing = true);
+
     try {
       final ImportResult result = await ImportService.pickAndReadJson(
         dialogTitle: "select_path".tr(),
       );
 
+      if (!mounted) {
+        return;
+      }
+
+      String? text;
       switch (result.outcome) {
         case ImportOutcome.canceled:
-          if (mounted) {
-            _showImportSnackBar(context, "aborted");
-          }
-          return;
+          text = "aborted";
+          break;
         case ImportOutcome.invalidFormat:
-          if (mounted) {
-            _showImportSnackBar(context, "invalid_format");
-          }
-          return;
+          text = "invalid_format";
+          break;
         case ImportOutcome.failed:
-          if (mounted) {
-            _showImportSnackBar(context, "import_failed");
-          }
-          return;
+          text = "import_failed";
+          break;
         case ImportOutcome.loaded:
           break;
+      }
+
+      if (text != null) {
+        _showImportSnackBar(context, text);
+        return;
       }
 
       final ParsedData parsed;
       try {
         parsed = DataImporter.parse(result.data);
       } on ImportFormatException catch (_) {
-        if (mounted) {
-          _showImportSnackBar(context, "invalid_format");
-        }
+        _showImportSnackBar(context, "invalid_format");
         return;
       }
 
@@ -119,33 +124,28 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
           parsed.events.isEmpty &&
           parsed.moods.isEmpty &&
           parsed.reminders.isEmpty) {
-        if (mounted) {
-          _showImportSnackBar(context, "import_no_data");
-        }
+        _showImportSnackBar(context, "import_no_data");
         return;
       }
 
-      if (!mounted) {
-        return;
-      }
       final ImportSelection? selection = await showDialog<ImportSelection>(
         context: context,
         builder: (_) => ImportSelectionDialog(data: parsed),
       );
+
+      if (!mounted) {
+        return;
+      }
+
       if (selection == null) {
-        if (mounted) {
-          _showImportSnackBar(context, "aborted");
-        }
+        _showImportSnackBar(context, "aborted");
         return;
       }
 
       final ImportSummary summary;
       try {
-        summary = await DataImporter.merge(
-          parsed,
-          selection,
-          appDatabase,
-        );
+        summary = await DataImporter.merge(parsed, selection, appDatabase);
+
       } catch (_) {
         // A failed transaction (locked or corrupt database, ...) must not
         // crash the app: the merge runs in a single transaction, so the
@@ -187,11 +187,15 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
     }
   }
 
-  void _showImportSnackBar(BuildContext context, String key,
-      {List<Object>? args}) {
+  void _showImportSnackBar(
+    BuildContext context,
+    String key, {
+    List<Object>? args,
+  }) {
     if (!context.mounted) {
       return;
     }
+    
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

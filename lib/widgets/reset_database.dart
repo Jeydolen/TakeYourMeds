@@ -8,10 +8,6 @@ import 'package:take_your_meds/pages/misc.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
-/// "Reset database" action shown on the misc page. Asks for confirmation in
-/// a dialog, then wipes every table in one transaction and refreshes the
-/// lists (plus cancels any scheduled reminder alarms, since the reminders
-/// table is now empty).
 class ResetDatabaseWidget extends StatefulWidget {
   const ResetDatabaseWidget({super.key, this.database});
 
@@ -74,6 +70,7 @@ class ResetDatabaseWidgetState extends State<ResetDatabaseWidget> {
     if (!context.mounted) {
       return;
     }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -87,6 +84,14 @@ class ResetDatabaseWidgetState extends State<ResetDatabaseWidget> {
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
         child: TextButton(
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.all(
+              Theme.of(context).colorScheme.error,
+            ),
+            foregroundColor: WidgetStateProperty.all(
+              Theme.of(context).colorScheme.onError,
+            ),
+          ),
           onPressed: _resetting ? null : reset,
           child: Text("reset_db".tr()),
         ),
