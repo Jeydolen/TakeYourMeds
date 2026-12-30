@@ -36,6 +36,7 @@ class AddMedPage extends StatefulWidget {
 
 class AddMedPageState extends State<AddMedPage> {
   Medication? editing;
+  bool _routeArgumentsRead = false;
   Unit dropdownValue = Unit.values.first;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final Map<String, dynamic> formData = {};
@@ -44,6 +45,13 @@ class AddMedPageState extends State<AddMedPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Read the route arguments exactly once: didChangeDependencies can run
+    // again later (e.g. when a dialog closes), and re-running it would
+    // reset the user's colour pick back to the stored one.
+    if (_routeArgumentsRead) {
+      return;
+    }
+    _routeArgumentsRead = true;
     editing = ModalRoute.of(context)?.settings.arguments as Medication?;
     if (editing != null) {
       dropdownValue = editing!.unit;

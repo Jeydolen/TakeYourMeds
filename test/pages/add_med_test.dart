@@ -51,23 +51,23 @@ String _fieldText(WidgetTester tester, Finder field) {
 }
 
 /// Mocks path_provider so the global appDatabase (file-backed) can be
-/// opened inside a widget test.
+/// opened inside a widget test. The temp directory is shared by every test
+/// of this file: the global appDatabase opens its connection once and keeps
+/// it, so each test must point at the same directory (deleting it between
+/// tests would leave the connection writing to a removed file).
+Directory? _sharedTempDir;
+
 void _mockPathProvider() {
-  final Directory tempDir = Directory.systemTemp.createTempSync('tam_db');
-  addTearDown(() => tempDir.deleteSync(recursive: true));
+  _sharedTempDir ??= Directory.systemTemp.createTempSync('tam_db');
 
   const MethodChannel pathChannel =
       MethodChannel('plugins.flutter.io/path_provider');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(pathChannel, (MethodCall call) async {
     if (call.method == 'getApplicationDocumentsDirectory') {
-      return tempDir.path;
+      return _sharedTempDir!.path;
     }
     return null;
-  });
-  addTearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathChannel, null);
   });
 }
 
@@ -114,6 +114,8 @@ Future<void> _pumpEditMed(WidgetTester tester, Medication med) async {
 }
 
 void main() {
+  tearDownAll(() => _sharedTempDir?.deleteSync(recursive: true));
+
   testWidgets('dose field uses a decimal keyboard and accepts dot and comma', (
     WidgetTester tester,
   ) async {
@@ -284,6 +286,51 @@ void main() {
 
     expect(find.text('Default (theme)'), findsNothing);
     expect(find.text('#123456'), findsOneWidget);
+  });
+
+  testWidgets('edit mode keeps a picked colour through the dialog and persists it', (
+    WidgetTester tester,
+  ) async {
+    _mockPathProvider();
+
+    final Medication inserted = await MedRepository.insert(
+      Medication(
+        'Aspirine',
+        2.5,
+        Unit.mg,
+        '/',
+        'uid-color',
+        color: 0xFF123456,
+        orderInt: 0,
+      ),
+    );
+
+    await _pumpEditMed(tester, inserted);
+
+    final AddMedPageState page = tester.state<AddMedPageState>(
+      find.byType(AddMedPage),
+    );
+
+    // Open the colour picker, then pick a new colour the way the widget's
+    // onColorChanged callback does.
+    await tester.tap(find.byTooltip('Choose a color'));
+    await tester.pumpAndSettle();
+    // setState is protected; assign the picked colour directly, exactly
+    // what the picker's onColorChanged callback stores.
+    page.color = const Color(0xFFAABBCC);
+    await tester.pumpAndSettle();
+
+    // Confirm the dialog: closing it used to re-run didChangeDependencies,
+    // which reset the picked colour back to the stored one.
+    await tester.tap(find.widgetWithText(FilledButton, 'Submit').last);
+    await tester.pumpAndSettle();
+    expect(page.color, const Color(0xFFAABBCC));
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Submit').first);
+    await tester.pumpAndSettle();
+
+    final Medication? updated = await MedRepository.byUid('uid-color');
+    expect(updated!.color, 0xFFAABBCC);
   });
 
   testWidgets('edit mode updates the medication in the database', (
