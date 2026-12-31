@@ -66,21 +66,21 @@ void main() {
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (MethodCall call) async {
-      native.calls.add(_NativeCall(call.method, call.arguments));
+          native.calls.add(_NativeCall(call.method, call.arguments));
 
-      switch (call.method) {
-        case 'createNewNotification':
-          return native.createResult;
-        case 'cancelSchedule':
-          if (native.cancelScheduleFailsFor == call.arguments) {
-            throw PlatformException(code: 'gone', message: 'already fired');
+          switch (call.method) {
+            case 'createNewNotification':
+              return native.createResult;
+            case 'cancelSchedule':
+              if (native.cancelScheduleFailsFor == call.arguments) {
+                throw PlatformException(code: 'gone', message: 'already fired');
+              }
+              return true;
+            default:
+              // cancelAllSchedules and friends: acknowledge successfully.
+              return true;
           }
-          return true;
-        default:
-          // cancelAllSchedules and friends: acknowledge successfully.
-          return true;
-      }
-    });
+        });
 
     // NotificationHandler keeps static state across tests (scheduled-reminder
     // registry): start every test from a clean slate, exactly like the real
@@ -98,8 +98,7 @@ void main() {
     String? payload = 'med-uid',
     DateTime? time,
     List<Day>? days,
-  }) =>
-      Notification('Title', 'Body', payload: payload, time: time, days: days);
+  }) => Notification('Title', 'Body', payload: payload, time: time, days: days);
 
   // ---------------------------------------------------------------------------
   // Pure date helper
@@ -205,13 +204,9 @@ void main() {
         time: DateTime(2030, 2, 1, 9, 0),
       );
 
-      await NotificationHandler.showNotification(
-        notification,
-        reminderId: 9,
-      );
+      await NotificationHandler.showNotification(notification, reminderId: 9);
 
-      final Set<int> firstIds =
-          NotificationHandler.scheduledNotificationIds(9);
+      final Set<int> firstIds = NotificationHandler.scheduledNotificationIds(9);
 
       final bool second = await NotificationHandler.showNotification(
         notification,
@@ -223,55 +218,59 @@ void main() {
       expect(NotificationHandler.scheduledNotificationIds(9), firstIds);
     });
 
-    test('pushes a stale time into the future instead of dropping it',
-        () async {
-      final DateTime reference = DateTime.now();
-      final Notification notification = reminder(
-        time: reference.subtract(const Duration(hours: 2)),
-      );
+    test(
+      'pushes a stale time into the future instead of dropping it',
+      () async {
+        final DateTime reference = DateTime.now();
+        final Notification notification = reminder(
+          time: reference.subtract(const Duration(hours: 2)),
+        );
 
-      final bool scheduled = await NotificationHandler.showNotification(
-        notification,
-        reminderId: 10,
-      );
+        final bool scheduled = await NotificationHandler.showNotification(
+          notification,
+          reminderId: 10,
+        );
 
-      expect(scheduled, isTrue);
+        expect(scheduled, isTrue);
 
-      final Map<String, dynamic> schedule =
-          native.created(0)['schedule'] as Map<String, dynamic>;
+        final Map<String, dynamic> schedule =
+            native.created(0)['schedule'] as Map<String, dynamic>;
 
-      // normalizeToFuture moved it to tomorrow's same wall clock.
-      expect(schedule['hour'], notification.time.hour);
-      expect(schedule['minute'], notification.time.minute);
-      expect(schedule['day'], reference.add(const Duration(days: 1)).day);
-      expect(schedule['repeats'], false);
+        // normalizeToFuture moved it to tomorrow's same wall clock.
+        expect(schedule['hour'], notification.time.hour);
+        expect(schedule['minute'], notification.time.minute);
+        expect(schedule['day'], reference.add(const Duration(days: 1)).day);
+        expect(schedule['repeats'], false);
 
-      expect(NotificationHandler.scheduledNotificationIds(10), hasLength(1));
-    });
+        expect(NotificationHandler.scheduledNotificationIds(10), hasLength(1));
+      },
+    );
 
-    test('does not register a notification native refused to schedule',
-        () async {
-      native.createResult = false;
+    test(
+      'does not register a notification native refused to schedule',
+      () async {
+        native.createResult = false;
 
-      final bool scheduled = await NotificationHandler.showNotification(
-        reminder(time: DateTime(2030, 3, 3, 10, 0)),
-        reminderId: 11,
-      );
+        final bool scheduled = await NotificationHandler.showNotification(
+          reminder(time: DateTime(2030, 3, 3, 10, 0)),
+          reminderId: 11,
+        );
 
-      expect(scheduled, isFalse);
-      expect(NotificationHandler.scheduledNotificationIds(11), isEmpty);
+        expect(scheduled, isFalse);
+        expect(NotificationHandler.scheduledNotificationIds(11), isEmpty);
 
-      // The failed attempt left the slot free: a later call still schedules.
-      native.createResult = true;
+        // The failed attempt left the slot free: a later call still schedules.
+        native.createResult = true;
 
-      final bool retried = await NotificationHandler.showNotification(
-        reminder(time: DateTime(2030, 3, 4, 10, 0)),
-        reminderId: 11,
-      );
+        final bool retried = await NotificationHandler.showNotification(
+          reminder(time: DateTime(2030, 3, 4, 10, 0)),
+          reminderId: 11,
+        );
 
-      expect(retried, isTrue);
-      expect(NotificationHandler.scheduledNotificationIds(11), hasLength(1));
-    });
+        expect(retried, isTrue);
+        expect(NotificationHandler.scheduledNotificationIds(11), hasLength(1));
+      },
+    );
   });
 
   // ---------------------------------------------------------------------------
@@ -313,11 +312,15 @@ void main() {
       }
 
       // One weekly schedule per weekday: Monday and Friday.
-      final List<int> weekdays = created
-          .map((entry) => (entry['schedule'] as Map<String, dynamic>)['weekday'])
-          .cast<int>()
-          .toList()
-        ..sort();
+      final List<int> weekdays =
+          created
+              .map(
+                (entry) =>
+                    (entry['schedule'] as Map<String, dynamic>)['weekday'],
+              )
+              .cast<int>()
+              .toList()
+            ..sort();
       expect(weekdays, <int>[Day.monday.weekDay, Day.friday.weekDay]);
 
       expect(NotificationHandler.scheduledNotificationIds(20), hasLength(2));
@@ -365,12 +368,14 @@ void main() {
         reminderId: 31,
       );
 
-      final Set<int> idsToCancel =
-          NotificationHandler.scheduledNotificationIds(30);
+      final Set<int> idsToCancel = NotificationHandler.scheduledNotificationIds(
+        30,
+      );
 
       await NotificationHandler.cancelReminder(30);
 
-      final List<dynamic> cancelledIds = native.callsTo('cancelSchedule')
+      final List<dynamic> cancelledIds = native
+          .callsTo('cancelSchedule')
           .map((call) => call.arguments)
           .toList();
 
@@ -387,8 +392,7 @@ void main() {
         reminderId: 40,
       );
 
-      final int id =
-          NotificationHandler.scheduledNotificationIds(40).first;
+      final int id = NotificationHandler.scheduledNotificationIds(40).first;
       native.cancelScheduleFailsFor = id;
 
       // Must not throw and must still drop the reminder from the registry.
@@ -399,35 +403,37 @@ void main() {
   });
 
   group('cancelAllNotifications', () {
-    test('clears every tracked reminder and asks native to clear schedules',
-        () async {
-      await NotificationHandler.showNotification(
-        reminder(time: DateTime(2030, 7, 1, 8, 0)),
-        reminderId: 50,
-      );
-      await NotificationHandler.showPeriodic(
-        reminder(days: <Day>[Day.saturday]),
-        reminderId: 51,
-      );
+    test(
+      'clears every tracked reminder and asks native to clear schedules',
+      () async {
+        await NotificationHandler.showNotification(
+          reminder(time: DateTime(2030, 7, 1, 8, 0)),
+          reminderId: 50,
+        );
+        await NotificationHandler.showPeriodic(
+          reminder(days: <Day>[Day.saturday]),
+          reminderId: 51,
+        );
 
-      expect(NotificationHandler.scheduledNotificationIds(50), isNotEmpty);
-      expect(NotificationHandler.scheduledNotificationIds(51), isNotEmpty);
+        expect(NotificationHandler.scheduledNotificationIds(50), isNotEmpty);
+        expect(NotificationHandler.scheduledNotificationIds(51), isNotEmpty);
 
-      await NotificationHandler.cancelAllNotifications();
+        await NotificationHandler.cancelAllNotifications();
 
-      // setUp's clean-slate call already recorded one; this is the explicit
-      // one — assert it actually reached native rather than an exact count.
-      expect(native.callsTo('cancelAllSchedules'), isNotEmpty);
-      expect(NotificationHandler.scheduledNotificationIds(50), isEmpty);
-      expect(NotificationHandler.scheduledNotificationIds(51), isEmpty);
+        // setUp's clean-slate call already recorded one; this is the explicit
+        // one — assert it actually reached native rather than an exact count.
+        expect(native.callsTo('cancelAllSchedules'), isNotEmpty);
+        expect(NotificationHandler.scheduledNotificationIds(50), isEmpty);
+        expect(NotificationHandler.scheduledNotificationIds(51), isEmpty);
 
-      // A fresh schedule for a previously tracked id is accepted again.
-      final bool scheduled = await NotificationHandler.showNotification(
-        reminder(time: DateTime(2030, 8, 1, 8, 0)),
-        reminderId: 50,
-      );
+        // A fresh schedule for a previously tracked id is accepted again.
+        final bool scheduled = await NotificationHandler.showNotification(
+          reminder(time: DateTime(2030, 8, 1, 8, 0)),
+          reminderId: 50,
+        );
 
-      expect(scheduled, isTrue);
-    });
+        expect(scheduled, isTrue);
+      },
+    );
   });
 }

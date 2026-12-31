@@ -43,12 +43,11 @@ class Reminder {
     Map<String, bool>? selectedDays,
     String? medUid,
   }) {
-    final List<String> activeDays =
-        (selectedDays ?? const <String, bool>{})
-            .entries
-            .where((entry) => entry.value)
-            .map((entry) => entry.key)
-            .toList();
+    final List<String> activeDays = (selectedDays ?? const <String, bool>{})
+        .entries
+        .where((entry) => entry.value)
+        .map((entry) => entry.key)
+        .toList();
 
     return Reminder(
       enabled: enabled,

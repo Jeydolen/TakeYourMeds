@@ -56,17 +56,13 @@ class _ImportSelectionDialogState extends State<ImportSelectionDialog> {
             if (widget.data.skipped > 0)
               Text(
                 "import_skipped".tr(args: [widget.data.skipped.toString()]),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             // The merge rewrites the editable fields of medications that
             // already exist in the app (matched on uid) — say so upfront.
             Text(
               "import_upsert_warning".tr(),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-              ),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             const SizedBox(height: 8),
             Text("import_selection_hint".tr()),

@@ -58,8 +58,9 @@ enum Day {
   }
 
   static void _addUniqueDay(List<String> days, Object? key) {
-    final String? canonical =
-        fromString((key ?? '').toString().trim().toLowerCase())?.string;
+    final String? canonical = fromString(
+      (key ?? '').toString().trim().toLowerCase(),
+    )?.string;
     if (canonical != null && !days.contains(canonical)) {
       days.add(canonical);
     }

@@ -50,8 +50,9 @@ Future<int> _rowCounts(AppDatabase database) async {
   final List<MedRow> meds = await database.select(database.meds).get();
   final List<EventRow> events = await database.select(database.events).get();
   final List<MoodRow> moods = await database.select(database.moods).get();
-  final List<ReminderRow> reminders =
-      await database.select(database.reminders).get();
+  final List<ReminderRow> reminders = await database
+      .select(database.reminders)
+      .get();
   return meds.length + events.length + moods.length + reminders.length;
 }
 

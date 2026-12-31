@@ -73,9 +73,7 @@ class ResetDatabaseWidgetState extends State<ResetDatabaseWidget> {
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(key.tr())),
-      );
+      ..showSnackBar(SnackBar(content: Text(key.tr())));
   }
 
   @override

@@ -1,9 +1,6 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:awesome_notifications_schedules/awesome_notifications_schedules.dart';
-import 'package:flutter/foundation.dart'
-    show
-        debugPrint,
-        visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import 'notification.dart';
 
@@ -167,7 +164,9 @@ class NotificationHandler {
 
     if (weekDays.isEmpty) {
       // Recurrent without any selected day: nothing meaningful to fire.
-      debugPrint('Recurrent reminder $reminderId has no active days; not scheduled.');
+      debugPrint(
+        'Recurrent reminder $reminderId has no active days; not scheduled.',
+      );
       return false;
     }
 
