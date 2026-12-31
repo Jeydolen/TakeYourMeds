@@ -138,5 +138,7 @@
   "select_time": "Change time",
   "previous_day": "Previous day",
   "next_day": "Next day",
-  "toggle_reminder": "Enable or disable reminder"
+  "toggle_reminder": "Enable or disable reminder",
+  "edit_med": "Edit medication",
+  "edit_mode_hint": "Tap a medication to edit it"
 }

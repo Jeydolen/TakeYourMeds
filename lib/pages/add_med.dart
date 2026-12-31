@@ -35,10 +35,36 @@ class AddMedPage extends StatefulWidget {
 }
 
 class AddMedPageState extends State<AddMedPage> {
+  Medication? existingMed;
+
+  bool _routeArgumentsRead = false;
+
   Unit dropdownValue = Unit.values.first;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
   final Map<String, dynamic> formData = {};
+
   Color? color;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read the route arguments exactly once: didChangeDependencies can run
+    // again later (e.g. when a dialog closes), and re-running it would
+    // reset the user's colour pick back to the stored one.
+    if (_routeArgumentsRead) {
+      return;
+    }
+
+    _routeArgumentsRead = true;
+
+    existingMed = ModalRoute.of(context)?.settings.arguments as Medication?;
+    if (existingMed != null) {
+      dropdownValue = existingMed!.unit;
+      color = existingMed!.color == null ? null : Color(existingMed!.color!);
+    }
+  }
 
   Future<void> saveData() async {
     if (!mounted) {
@@ -48,6 +74,22 @@ class AddMedPageState extends State<AddMedPage> {
     // A null colour means "use the theme surface"; any explicitly picked
     // colour is stored as ARGB.
     final int? medColor = color?.toARGB32();
+
+    if (existingMed != null) {
+      final Medication updated = existingMed!.copyWith(
+        name: formData["name"] as String,
+        dose: formData["dose"] as double,
+        unit: dropdownValue,
+        notes: (formData["notes"] as String?) ?? "",
+        color: medColor,
+      );
+      await MedRepository.update(updated);
+
+      if (mounted) {
+        Navigator.pop(context, updated);
+      }
+      return;
+    }
 
     final Medication inserted = await MedRepository.insert(
       Medication(
@@ -97,6 +139,12 @@ class AddMedPageState extends State<AddMedPage> {
   }
 
   List<Widget> genFormFields() {
+    Map<String, String?> fieldToValue = {
+      "name": existingMed?.name,
+      "dose": existingMed?.formattedDose,
+      "notes": existingMed?.notes,
+    };
+
     final List<Widget> formFields = [];
     for (Field f in Field.values) {
       final String field = f.string;
@@ -106,7 +154,7 @@ class AddMedPageState extends State<AddMedPage> {
       if (field != "unit") {
         final bool isDose = f == Field.dose;
         formField = TextFormField(
-          initialValue: field == "notes" ? "/" : null,
+          initialValue: fieldToValue[field],
           keyboardType: f.inputType,
           decoration: InputDecoration(labelText: field.tr().capitalize()),
           validator: (String? value) {
@@ -171,7 +219,9 @@ class AddMedPageState extends State<AddMedPage> {
         : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
 
     return Scaffold(
-      appBar: AppBar(title: Text("add_med".tr())),
+      appBar: AppBar(
+        title: Text((existingMed != null ? "edit_med" : "add_med").tr()),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [

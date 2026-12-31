@@ -199,6 +199,7 @@ class Main extends StatelessWidget {
       routes: {
         '/': (_) => const App(),
         '/add_med': (_) => const AddMedPage(),
+        '/edit_med': (_) => const AddMedPage(),
         '/took_med': (_) => const TookMedPage(),
         '/med_presentation': (_) => const TookMedPresentationPage(),
         '/add_alarm': (_) => const AddReminderPage(),
