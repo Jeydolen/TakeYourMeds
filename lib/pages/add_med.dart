@@ -139,6 +139,12 @@ class AddMedPageState extends State<AddMedPage> {
   }
 
   List<Widget> genFormFields() {
+    Map<String, String?> fieldToValue = {
+      "name": existingMed?.name,
+      "dose": existingMed?.formattedDose,
+      "notes": existingMed?.notes,
+    };
+
     final List<Widget> formFields = [];
     for (Field f in Field.values) {
       final String field = f.string;
@@ -148,15 +154,7 @@ class AddMedPageState extends State<AddMedPage> {
       if (field != "unit") {
         final bool isDose = f == Field.dose;
         formField = TextFormField(
-          initialValue: existingMed != null
-              ? (field == "name"
-                    ? existingMed!.name
-                    : field == "dose"
-                    ? existingMed!.formattedDose
-                    : field == "notes"
-                    ? existingMed!.notes
-                    : null)
-              : (field == "notes" ? "/" : null),
+          initialValue: fieldToValue[field],
           keyboardType: f.inputType,
           decoration: InputDecoration(labelText: field.tr().capitalize()),
           validator: (String? value) {
