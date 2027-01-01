@@ -51,14 +51,52 @@ class SummaryCalendarState extends ConsumerState<SummaryCalendar> {
     return _eventsByDay;
   }
 
-  /// Number of week rows [month] occupies in a Monday-first grid, including
-  /// the days of neighboring months shown around it.
+  /// Number of week rows [month] occupies in the calendar grid, including
+  /// the days of neighboring months shown around it. The grid is Sunday-first,
+  /// matching CalendarCarousel for the app's locales (verified: January 2027
+  /// renders Dec 27..Feb 6 — 6 rows; February 2027 renders Jan 31..Mar 6 —
+  /// 5 rows).
   int _weeksInMonth(DateTime month) {
     final first = DateTime(month.year, month.month);
-    // Leading cells before the first Monday column (Dart weekday: Mon = 1).
-    final offset = (first.weekday - DateTime.monday + 7) % 7;
+    // Leading cells before the first Sunday column (Dart weekday: Sun = 7,
+    // so `weekday % 7` is the offset back to that Sunday).
+    final offset = first.weekday % DateTime.daysPerWeek;
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     return ((offset + daysInMonth) / DateTime.daysPerWeek).ceil();
+  }
+
+  /// The inclusive date window covering exactly the days the calendar
+  /// renders: the Sunday-first week around the focused day (week view), or
+  /// the Sunday-first grid around the focused month (month view). The end
+  /// bound is midnight after the last rendered day; an event stored at that
+  /// exact instant never lands in a rendered cell (cells look days up by
+  /// their midnight key), so the SQL bounds stay inclusive and simple.
+  ///
+  /// The window is the family key of `eventsWindowProvider`: changing month
+  /// or view swaps the key, the previous window is disposed and the new one
+  /// queried — the cost follows the visible grid, not the event history.
+  (DateTime, DateTime) _visibleWindow() {
+    final DateTime anchor = DateTime(
+      _focusedDay.year,
+      _focusedDay.month,
+      _focusedDay.day,
+    );
+
+    if (_calendarView == CalendarView.week) {
+      final DateTime start = anchor.subtract(
+        Duration(days: anchor.weekday % DateTime.daysPerWeek),
+      );
+      return (start, start.add(Duration(days: DateTime.daysPerWeek)));
+    }
+
+    final DateTime first = DateTime(anchor.year, anchor.month);
+    final DateTime start = first.subtract(
+      Duration(days: first.weekday % DateTime.daysPerWeek),
+    );
+    return (
+      start,
+      start.add(Duration(days: _weeksInMonth(anchor) * DateTime.daysPerWeek)),
+    );
   }
 
   void _onPageChanged(DateTime pageAnchor) {
@@ -170,7 +208,9 @@ class SummaryCalendarState extends ConsumerState<SummaryCalendar> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(
+      eventsWindowProvider(_visibleWindow()),
+    );
     if (asyncEvents.isLoading && !asyncEvents.hasValue) {
       return const Center(child: CircularProgressIndicator());
     }

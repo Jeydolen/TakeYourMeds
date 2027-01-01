@@ -89,10 +89,13 @@ class ExpandedSummaryPageState extends ConsumerState<ExpandedSummaryPage> {
 
   Widget _buildSummary(
     BuildContext context,
-    List<MedEvent> allEvents,
+    List<MedEvent> dayEvents,
     List<MoodEvent> moods,
   ) {
-    final List<MedEvent> medEvents = allEvents
+    // The provider already scopes the stream to this day (one-day window);
+    // the year/month/day check only guards the window's inclusive upper
+    // bound — an event stored at exactly midnight of the next day.
+    final List<MedEvent> medEvents = dayEvents
         .where(
           (MedEvent event) =>
               event.datetime.year == day.year &&
@@ -220,7 +223,13 @@ class ExpandedSummaryPageState extends ConsumerState<ExpandedSummaryPage> {
     DateTime dayBefore = day.subtract(const Duration(days: 1));
     DateTime dayAfter = day.add(const Duration(days: 1));
 
-    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
+    // One-day window around [day] (inclusive upper bound is midnight of the
+    // next day; the day filter in _buildSummary guards that edge). The window
+    // is the family key of eventsWindowProvider: swiping to another day
+    // re-creates the page with a new key and disposes the previous window.
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(
+      eventsWindowProvider((day, day.add(const Duration(days: 1)))),
+    );
     final AsyncValue<List<MoodEvent>> asyncMoods = ref.watch(moodsProvider);
 
     Widget body;

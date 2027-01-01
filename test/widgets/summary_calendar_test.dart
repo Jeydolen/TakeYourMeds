@@ -15,9 +15,14 @@ import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
-/// Pumps [SummaryCalendar] with a controllable `eventsProvider` stream and
-/// returns its controller so tests can push new event lists (what drift does
-/// in production after a write).
+/// Pumps [SummaryCalendar] with a controllable events stream and returns its
+/// controller so tests can push new event lists (what drift does in
+/// production after a write). The override sits at the family level, so the
+/// calendar's computed grid windows don't matter: every window key resolves
+/// to the same controller. Switching view or month creates a new family
+/// member, so each subscriber replays the latest list before following the
+/// controller — a bare broadcast stream would leave new members loading
+/// forever (broadcast buffers nothing for late listeners).
 Future<StreamController<List<MedEvent>>> _pumpCalendar(
   WidgetTester tester, {
   List<MedEvent> medEvents = const <MedEvent>[],
@@ -30,15 +35,25 @@ Future<StreamController<List<MedEvent>>> _pumpCalendar(
   await EasyLocalization.ensureInitialized();
 
   final StreamController<List<MedEvent>> controller =
-      StreamController<List<MedEvent>>();
+      StreamController<List<MedEvent>>.broadcast();
   addTearDown(controller.close);
-  controller.add(medEvents);
 
+  // Last list handed to the calendar; replayed to every new subscriber.
+  List<MedEvent> latest = medEvents;
   final List<MedEvent> current = List<MedEvent>.of(medEvents);
+
+  Stream<List<MedEvent>> replayLatest() async* {
+    yield latest;
+    yield* controller.stream;
+  }
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [eventsProvider.overrideWith((Ref ref) => controller.stream)],
+      overrides: [
+        eventsWindowProvider.overrideWith(
+          (Ref ref, (DateTime, DateTime) window) => replayLatest(),
+        ),
+      ],
       child: EasyLocalization(
         supportedLocales: const <Locale>[Locale('en')],
         path: 'assets/translations',
@@ -59,7 +74,8 @@ Future<StreamController<List<MedEvent>>> _pumpCalendar(
                       current[index] = event;
                     }
                   }
-                  controller.add(List<MedEvent>.of(current));
+                  latest = List<MedEvent>.of(current);
+                  controller.add(latest);
                 },
               ),
             ),

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
+import 'package:take_your_meds/common/event_date_range.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/mood_event.dart';
@@ -215,14 +216,22 @@ abstract final class EventRepository {
     return events;
   }
 
-  /// Streams all events joined with their medication, in chronological order.
+  /// Streams the events whose date falls within [from]..[to] (both bounds
+  /// included), each joined with its medication and ordered chronologically
+  /// by the database.
   ///
-  /// Watches a SQL join so drift re-emits whenever either the events or the
-  /// meds table changes (renaming/favoriting a medication updates its events
-  /// too). The rows still go through [fromJoin], keeping the legacy tolerance
-  /// (NULL dates skipped, TEXT quantities parsed) and the INNER JOIN drop of
-  /// events whose medication no longer exists.
-  static Stream<List<MedEvent>> watchAllWithMedication() {
+  /// The window is applied in SQL through the ISO-8601 TEXT column: the
+  /// lexicographic order of those strings is identical to the chronological
+  /// order of the datetimes (same comparison as the legacy `BETWEEN`), so
+  /// rows arrive pre-sorted and only the window is re-read on every write —
+  /// the total history size never leaks into consumers. Rows still go
+  /// through [fromJoin], keeping the legacy tolerance (NULL dates skipped,
+  /// TEXT quantities parsed) and the INNER JOIN drop of events whose
+  /// medication no longer exists.
+  static Stream<List<MedEvent>> watchEventsBetween(
+    DateTime from,
+    DateTime to,
+  ) {
     final JoinedSelectStatement<HasResultSet, dynamic> query = appDatabase
         .select(appDatabase.events)
         .join(<Join>[
@@ -230,7 +239,14 @@ abstract final class EventRepository {
             appDatabase.meds,
             appDatabase.meds.uid.equalsExp(appDatabase.events.medUid),
           ),
-        ]);
+        ])
+      ..where(
+        appDatabase.events.date.isBiggerOrEqualValue(
+          from.toIso8601String(),
+        ) &
+        appDatabase.events.date.isSmallerOrEqualValue(to.toIso8601String()),
+      )
+      ..orderBy([OrderingTerm(expression: appDatabase.events.date)]);
 
     return query.watch().map((List<TypedResult> rows) {
       final List<MedEvent> events = <MedEvent>[];
@@ -247,42 +263,66 @@ abstract final class EventRepository {
         }
       }
 
-      events.sort((a, b) => a.datetime.compareTo(b.datetime));
       return events;
     });
   }
 
-  /// All events whose date falls within [from]..[to], each joined with its
-  /// medication and sorted chronologically. The comparison reproduces the
-  /// legacy `BETWEEN` on the ISO-8601 TEXT column: lexicographic order of
-  /// those strings is identical to chronological order of datetimes.
-  static Future<List<MedEvent>> forMonth(DateTime from, DateTime to) async {
-    final List<MedEvent> events = List<MedEvent>.of(await _getJoined());
+  /// Streams the most recently recorded event (optionally restricted to
+  /// favorite medications), mirroring `ORDER BY date DESC LIMIT 1`. Drift
+  /// re-runs the query after every write to `events` or `meds` and emits the
+  /// new top row, so consumers never re-read the whole history. `null` means
+  /// no usable event: empty table, or only rows [fromJoin] rejects (missing
+  /// date/medication — SQLite sorts NULL dates last in DESC, so a dated row
+  /// always wins the LIMIT when one exists).
+  static Stream<MedEvent?> watchLatest({bool isFavorite = false}) {
+    final JoinedSelectStatement<HasResultSet, dynamic> query = appDatabase
+        .select(appDatabase.events)
+        .join(<Join>[
+          innerJoin(
+            appDatabase.meds,
+            appDatabase.meds.uid.equalsExp(appDatabase.events.medUid),
+          ),
+        ]);
 
-    events.sort((a, b) => a.datetime.compareTo(b.datetime));
+    if (isFavorite) {
+      query.where(appDatabase.meds.favorite.equals(1));
+    }
+    query
+      ..orderBy([OrderingTerm.desc(appDatabase.events.date)])
+      ..limit(1);
 
-    return events
-        .where(
-          (event) =>
-              !event.datetime.isBefore(from) && !event.datetime.isAfter(to),
-        )
-        .toList();
+    return query.watch().map((List<TypedResult> rows) {
+      if (rows.isEmpty) {
+        return null;
+      }
+      final TypedResult row = rows.first;
+      return fromJoin(
+        row.readTable(appDatabase.events),
+        MedRepository.fromRow(row.readTable(appDatabase.meds)),
+      );
+    });
   }
 
-  /// The most recently recorded event (optionally restricted to favorite
-  /// medications), mirroring `ORDER BY date DESC LIMIT 1`. Returns `null`
-  /// when there is no usable event.
-  static Future<MedEvent?> latest({bool isFavorite = false}) async {
-    final List<MedEvent> events = await _getJoined();
+  /// Streams the oldest and newest stored event dates, computed in SQL
+  /// (`MIN`/`MAX` over the ISO-8601 TEXT column) so consumers can populate
+  /// year selectors without loading the whole event history. Emits `null`
+  /// while the table holds no dated row (empty table, or only legacy rows
+  /// with a NULL date).
+  static Stream<EventDateRange?> watchDateRange() {
+    final Selectable<QueryRow> query = appDatabase.customSelect(
+      'SELECT MIN(date) AS oldest, MAX(date) AS newest FROM events',
+      readsFrom: {appDatabase.events},
+    );
 
-    for (MedEvent event in events.reversed) {
-      if (isFavorite && !event.medication.favorite) {
-        continue;
+    // MIN/MAX without GROUP BY always returns exactly one row.
+    return query.watch().map((List<QueryRow> rows) {
+      final String? oldest = rows.first.data['oldest'] as String?;
+      final String? newest = rows.first.data['newest'] as String?;
+      if (oldest == null || newest == null) {
+        return null;
       }
-      return event;
-    }
-
-    return null;
+      return EventDateRange(DateTime.parse(oldest), DateTime.parse(newest));
+    });
   }
 
   static Future<void> insert(MedEvent event) async {

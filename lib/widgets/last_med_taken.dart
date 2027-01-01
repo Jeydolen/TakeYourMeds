@@ -37,36 +37,27 @@ class LastMedTaken extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The provider stream is only opened when the database is usable so the
-    // home page still renders in the degraded startup state.
-    final List<MedEvent> events = isDatabaseAvailable
-        ? (ref.watch(eventsProvider).value ?? const <MedEvent>[])
-        : const <MedEvent>[];
-
-    // eventsProvider emits chronologically: walk backwards to find the last
-    // recorded event and the last one attached to a favorite medication.
-    MedEvent? lastTaken;
-    MedEvent? lastFavoriteTaken;
-    for (final MedEvent event in events.reversed) {
-      lastTaken ??= event;
-      if (lastFavoriteTaken == null && event.medication.favorite) {
-        lastFavoriteTaken = event;
-      }
-      if (lastFavoriteTaken != null) {
-        break;
-      }
-    }
+    // The provider streams are only opened when the database is usable so
+    // the home page still renders in the degraded startup state. Each is a
+    // single-row query (`ORDER BY date DESC LIMIT 1`): recording a dose
+    // re-emits just the new top event, never the whole history.
+    final AsyncValue<MedEvent?> asyncLast = isDatabaseAvailable
+        ? ref.watch(lastEventProvider)
+        : const AsyncData<MedEvent?>(null);
+    final AsyncValue<MedEvent?> asyncLastFavorite = isDatabaseAvailable
+        ? ref.watch(lastFavoriteEventProvider)
+        : const AsyncData<MedEvent?>(null);
 
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: _eventText(context, lastTaken, "last_taken"),
+          child: _eventText(context, asyncLast.value, "last_taken"),
         ),
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _eventText(context, lastFavoriteTaken, "last_favorite_taken"),
+          child: _eventText(context, asyncLastFavorite.value, "last_favorite_taken"),
         ),
       ],
     );

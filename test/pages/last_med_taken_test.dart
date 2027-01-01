@@ -1,7 +1,8 @@
 // LastMedTaken used to be recreated by a UniqueKey/didPopNext hack in
 // HomePage whenever a route was popped above it. It is now derived from the
-// shared events provider, so the UI updates as soon as an event is stored —
-// no navigation needed. See lib/widgets/last_med_taken.dart.
+// single-row lastEventProvider/lastFavoriteEventProvider streams, so the UI
+// updates as soon as an event is stored — no navigation needed. See
+// lib/widgets/last_med_taken.dart.
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:take_your_meds/common/enums/month.dart';
 
+import 'package:take_your_meds/common/event_date_range.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/data/providers.dart';
@@ -47,17 +48,19 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
   Month selectedMonth = Month.values[DateTime.now().month - 1];
   final List<Medication> filteredMeds = <Medication>[];
 
-  /// Events of the selected month, derived from the shared events stream.
+  /// Events of the selected month, fetched through a window query so the
+  /// history size never leaks into this page (and arrive pre-sorted from
+  /// SQL). The provider already scopes the query to the month; the year/month
+  /// check below only guards the window's inclusive upper bound (an event
+  /// stored at exactly midnight of the next month's first day).
   List<MedEvent> _eventsForSelectedMonth(List<MedEvent> events) {
-    final List<MedEvent> monthEvents = events
+    return events
         .where(
           (MedEvent event) =>
               event.datetime.year == selectedYear &&
               event.datetime.month == selectedMonth.integer,
         )
         .toList();
-    monthEvents.sort((a, b) => a.datetime.compareTo(b.datetime));
-    return monthEvents;
   }
 
   List<List<MedEvent>> mergeEvents(List<MedEvent> events) {
@@ -116,7 +119,7 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
 
   void filterEvents({int? year, Month? month, Medication? med}) {
     // Year/month changes only move the local selection (see updateTime); the
-    // chart is derived from the shared events stream on the next build.
+    // chart is derived from the windowed events stream on the next build.
     if (med == null) {
       return;
     }
@@ -283,7 +286,23 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
       240.0,
       420.0,
     );
-    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
+    // Window covering the selected month: from its first midnight up to the
+    // next month's first midnight (inclusive). The window is the family key
+    // of eventsWindowProvider, so changing month/year disposes the previous
+    // window and queries only the new one — the chart cost follows the
+    // selected month, not the whole event history.
+    final DateTime monthStart = DateTime(selectedYear, selectedMonth.integer);
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(
+      eventsWindowProvider((
+        monthStart,
+        DateTime(monthStart.year, monthStart.month + 1),
+      )),
+    );
+    // Stored date span for the year/month dropdown, computed in SQL without
+    // loading the events (see EventRepository.watchDateRange).
+    final AsyncValue<EventDateRange?> asyncRange = ref.watch(
+      eventDateRangeProvider,
+    );
 
     if (asyncEvents.isLoading && !asyncEvents.hasValue) {
       return const Center(child: CircularProgressIndicator());
@@ -292,8 +311,9 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
       return Center(child: Text('${asyncEvents.error}'));
     }
 
-    final List<MedEvent> allEvents = asyncEvents.value ?? const <MedEvent>[];
-    final List<MedEvent> monthEvents = _eventsForSelectedMonth(allEvents);
+    final List<MedEvent> monthEvents = _eventsForSelectedMonth(
+      asyncEvents.value ?? const <MedEvent>[],
+    );
     final ({Map<String, Color> colors, Widget legend}) legendData = buildLegend(
       context,
       monthEvents,
@@ -328,9 +348,9 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: GraphDropdown(
-            // Passing every event keeps the month/year selectors available
-            // even when the selected month has no events yet.
-            events: allEvents,
+            // Passing the stored date span keeps the month/year selectors
+            // available even when the selected month has no events yet.
+            range: asyncRange.value,
             update: filterEvents,
             updateTime: updateTime,
           ),

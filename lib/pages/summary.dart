@@ -9,7 +9,6 @@ import 'package:take_your_meds/common/export_service.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/mood_event.dart';
 import 'package:take_your_meds/common/enums/supported_formats.dart';
-import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/pages/graphs.dart';
@@ -64,7 +63,13 @@ class SummaryPageState extends ConsumerState<SummaryPage> {
   }
 
   Future<void> convertTo(SupportedFormats format, bool doShare) async {
-    List<MedEvent> eventList = await ref.read(eventsProvider.future);
+    // One-shot read of the full history for the export (the windowed event
+    // providers stay scoped to what is on screen). Guarded like the home
+    // widgets: the app can run in the degraded state where the DB failed to
+    // open, in which case there is nothing to export.
+    final List<MedEvent> eventList = isDatabaseAvailable
+        ? await EventRepository.getAllWithMedication()
+        : const <MedEvent>[];
     List<MoodEvent> moodList = [];
     if (addMoods) {
       moodList = await MoodRepository.getAll();
