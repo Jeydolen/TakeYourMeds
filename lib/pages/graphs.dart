@@ -117,9 +117,7 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
     filterEvents(med: med);
   }
 
-  void filterEvents({int? year, Month? month, Medication? med}) {
-    // Year/month changes only move the local selection (see updateTime); the
-    // chart is derived from the windowed events stream on the next build.
+  void filterEvents({Medication? med}) {
     if (med == null) {
       return;
     }
@@ -351,7 +349,8 @@ class GraphsPageState extends ConsumerState<GraphsPage> {
             // Passing the stored date span keeps the month/year selectors
             // available even when the selected month has no events yet.
             range: asyncRange.value,
-            update: filterEvents,
+            selectedYear: selectedYear,
+            selectedMonth: selectedMonth,
             updateTime: updateTime,
           ),
         ),

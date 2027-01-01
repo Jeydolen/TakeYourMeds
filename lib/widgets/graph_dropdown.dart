@@ -6,77 +6,47 @@ import 'package:take_your_meds/common/event_date_range.dart';
 import 'package:take_your_meds/common/enums/month.dart';
 import 'package:take_your_meds/common/utils.dart';
 
-class GraphDropdown extends StatefulWidget {
+class GraphDropdown extends StatelessWidget {
   const GraphDropdown({
     super.key,
     required this.range,
-    required this.update,
+    required this.selectedYear,
+    required this.selectedMonth,
     required this.updateTime,
   });
 
   /// The span of stored event dates (SQL MIN/MAX), or null while nothing
   /// dated is stored — the dropdown hides itself then, as before.
   final EventDateRange? range;
-  final Function update;
-  final Function updateTime;
 
-  @override
-  State<StatefulWidget> createState() => GraphDropdownState();
-}
-
-class GraphDropdownState extends State<GraphDropdown> {
-  late int selectedYear;
-  late Month selectedMonth;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final DateTime now = DateTime.now();
-    selectedYear = now.year;
-    selectedMonth = Month.values[now.month - 1];
-  }
+  /// Current selection owned by the graphs page, so the selectors always
+  /// display the same year/month the chart query is built from.
+  final int selectedYear;
+  final Month selectedMonth;
+  final Function(int year, Month month) updateTime;
 
   /// Years to offer, recomputed from the stored date span so a new/removed
   /// year updates the menu when the range stream re-emits.
   List<int> _availableYears() {
     final DateTime now = DateTime.now();
-    final EventDateRange? range = widget.range;
-    if (range == null) {
+    final EventDateRange? storedRange = range;
+    if (storedRange == null) {
       return <int>[now.year];
     }
 
     // Span both sides of "now" so the current year is always offered.
-    final int firstYear = range.oldest.year < now.year
-        ? range.oldest.year
+    final int firstYear = storedRange.oldest.year < now.year
+        ? storedRange.oldest.year
         : now.year;
-    final int finalYear = range.newest.year > now.year
-        ? range.newest.year
+    final int finalYear = storedRange.newest.year > now.year
+        ? storedRange.newest.year
         : now.year;
     return <int>[for (int year = firstYear; year <= finalYear; year++) year];
   }
 
-  void changeMonth(Month month) {
-    setState(() {
-      selectedMonth = month;
-    });
-
-    widget.updateTime(selectedYear, selectedMonth);
-    widget.update(month: month);
-  }
-
-  void changeYear(int year) {
-    setState(() {
-      selectedYear = year;
-    });
-
-    widget.updateTime(selectedYear, selectedMonth);
-    widget.update(year: year);
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (widget.range == null) {
+    if (range == null) {
       return const SizedBox();
     }
 
@@ -99,7 +69,7 @@ class GraphDropdownState extends State<GraphDropdown> {
                 .toList(),
             onSelected: (int? year) {
               if (year != null) {
-                changeYear(year);
+                updateTime(year, selectedMonth);
               }
             },
           ),
@@ -120,7 +90,7 @@ class GraphDropdownState extends State<GraphDropdown> {
                 .toList(),
             onSelected: (Month? month) {
               if (month != null) {
-                changeMonth(month);
+                updateTime(selectedYear, month);
               }
             },
           ),
