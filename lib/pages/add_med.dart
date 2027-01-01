@@ -1,31 +1,14 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:uuid/uuid.dart';
 import 'package:easy_localization/easy_localization.dart';
-// Only [ColorPicker] is used here; hiding the rest of the library keeps its
-// String extensions (e.g. `capitalize`) from clashing with the project's.
-import 'package:flex_color_picker/flex_color_picker.dart' show ColorPicker;
 
-import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/data/repositories.dart';
-import 'package:take_your_meds/widgets/cancel_button.dart';
-
-/// Allows digits with at most one decimal separator (`.` or `,`) for dose
-/// fields, so keyboards without a dot key (e.g. French AZERTY) still work.
-class _DecimalDoseInputFormatter extends TextInputFormatter {
-  static final RegExp _pattern = RegExp(r'^\d*[.,]?\d*$');
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    return _pattern.hasMatch(newValue.text) ? newValue : oldValue;
-  }
-}
+import 'package:take_your_meds/widgets/color_picker_button.dart';
+import 'package:take_your_meds/widgets/med_field.dart';
+import 'package:take_your_meds/widgets/unit_dropdown.dart';
 
 class AddMedPage extends StatefulWidget {
   const AddMedPage({super.key});
@@ -108,99 +91,27 @@ class AddMedPageState extends State<AddMedPage> {
     }
   }
 
-  void changeColor() {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text("color".tr()),
-          content: SingleChildScrollView(
-            child: ColorPicker(
-              color:
-                  color ??
-                  Theme.of(dialogContext).colorScheme.surfaceContainerLowest,
-              onColorChanged: (Color pickedColor) {
-                setState(() {
-                  color = pickedColor;
-                });
-              },
-            ),
-          ),
-          actions: [
-            const CancelButton(),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text("submit".tr()),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   List<Widget> genFormFields() {
-    Map<String, String?> fieldToValue = {
-      "name": existingMed?.name,
-      "dose": existingMed?.formattedDose,
-      "notes": existingMed?.notes,
-    };
-
     final List<Widget> formFields = [];
     for (Field f in Field.values) {
-      final String field = f.string;
       formFields.add(const SizedBox(height: 12));
 
       Widget formField;
-      if (field != "unit") {
-        final bool isDose = f == Field.dose;
-        formField = TextFormField(
-          initialValue: fieldToValue[field],
-          keyboardType: f.inputType,
-          decoration: InputDecoration(labelText: field.tr().capitalize()),
-          validator: (String? value) {
-            if (value == null || value.isEmpty) {
-              return "enter_field".tr(args: [field.tr()]);
-            }
-            if (isDose && Medication.parseDose(value) == null) {
-              return "enter_field".tr(args: [field.tr()]);
-            }
-            return null;
-          },
-          inputFormatters: isDose
-              ? <TextInputFormatter>[_DecimalDoseInputFormatter()]
-              : f.inputType == TextInputType.number
-              ? <TextInputFormatter>[
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-                ]
-              : null,
-          onSaved: (String? value) {
-            if (isDose) {
-              formData[field] = Medication.parseDose(value)!;
-              return;
-            }
-            if (f.inputType == TextInputType.number) {
-              formData[field] = int.tryParse(value!);
-              return;
-            }
-            formData[field] = value;
+      if (f == Field.unit) {
+        formField = UnitDropdown(
+          value: dropdownValue,
+          onChanged: (Unit value) {
+            setState(() {
+              dropdownValue = value;
+            });
           },
         );
       } else {
-        formField = DropdownButtonFormField<Unit>(
-          isExpanded: true,
-          initialValue: dropdownValue,
-          items: Unit.values
-              .map(
-                (e) => DropdownMenuItem<Unit>(
-                  value: e,
-                  child: Text(e.string.tr()),
-                ),
-              )
-              .toList(),
-          onChanged: (Unit? value) {
-            setState(() {
-              dropdownValue = value!;
-            });
+        formField = MedField(
+          field: f,
+          existingMed: existingMed,
+          onSaved: (String key, Object? value) {
+            formData[key] = value;
           },
         );
       }
@@ -211,13 +122,6 @@ class AddMedPageState extends State<AddMedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
-    final Color previewColor = color ?? colors.surfaceContainerHighest;
-    final String colorLabel = color == null
-        ? "default_color".tr()
-        : "#${color!.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}";
-
     return Scaffold(
       appBar: AppBar(
         title: Text((existingMed != null ? "edit_med" : "add_med").tr()),
@@ -234,69 +138,13 @@ class AddMedPageState extends State<AddMedPage> {
                   children: [
                     ...genFormFields(),
                     const SizedBox(height: 20),
-                    Tooltip(
-                      message: "choose_color".tr(),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.onSurface,
-                            backgroundColor: colors.surfaceContainerHighest,
-                            side: BorderSide(color: colors.outline),
-                            minimumSize: const Size(64, 56),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            alignment: Alignment.centerLeft,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: changeColor,
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: previewColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: colors.outline),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      "color".tr(),
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                    ),
-                                    Text(
-                                      colorLabel,
-                                      style: theme.textTheme.bodyLarge
-                                          ?.copyWith(
-                                            color: colors.onSurface,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                Icons.palette_outlined,
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    ColorPickerButton(
+                      color: color,
+                      onColorChanged: (Color pickedColor) {
+                        setState(() {
+                          color = pickedColor;
+                        });
+                      },
                     ),
                     const SizedBox(height: 24),
                     SizedBox(
