@@ -57,11 +57,6 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.42
   file_picker: ^13.6.3
   drift: ^2.36.0
-  # Reactive state layer for the incremental Riverpod migration. Only the
-  # base package is used: no riverpod_annotation, no codegen — drift's
-  # .watch() streams will feed StreamProviders directly. Phase 0 just
-  # installs it and wraps the app in a ProviderScope; no provider is
-  # declared yet.
   flutter_riverpod: ^3.5.0
 
 dev_dependencies:

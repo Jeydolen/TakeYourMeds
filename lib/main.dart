@@ -15,7 +15,6 @@ import 'package:take_your_meds/app.dart';
 
 import 'package:take_your_meds/common/notification_handler.dart';
 import 'package:take_your_meds/common/reminder_scheduler.dart';
-import 'package:take_your_meds/common/route_observer.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/common/theme/dark_theme.dart';
 
@@ -146,9 +145,6 @@ Future<void> main() async {
   await EasyLocalization.ensureInitialized();
 
   runApp(
-    // Phase 0 of the Riverpod migration: the ProviderScope is the container
-    // that will hold the app's providers. It changes no behavior on its own —
-    // it just gives the widget tree a place to read providers from later.
     ProviderScope(
       child: EasyLocalization(
         path: 'assets/translations',
@@ -201,7 +197,6 @@ class Main extends StatelessWidget {
       locale: context.locale,
       theme: theme,
       darkTheme: darkTheme,
-      navigatorObservers: <NavigatorObserver>[appRouteObserver],
       initialRoute: '/',
       routes: {
         '/': (_) => const App(),
