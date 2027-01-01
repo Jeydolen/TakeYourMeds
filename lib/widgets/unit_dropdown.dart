@@ -7,11 +7,7 @@ import 'package:take_your_meds/common/enums/unit.dart';
 /// [Unit] with its localized label. [onChanged] reports the picked unit so
 /// the owning page can store it (the dropdown itself holds no state).
 class UnitDropdown extends StatelessWidget {
-  const UnitDropdown({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
+  const UnitDropdown({super.key, required this.value, required this.onChanged});
 
   final Unit value;
 
@@ -24,10 +20,8 @@ class UnitDropdown extends StatelessWidget {
       initialValue: value,
       items: Unit.values
           .map(
-            (Unit e) => DropdownMenuItem<Unit>(
-              value: e,
-              child: Text(e.string.tr()),
-            ),
+            (Unit e) =>
+                DropdownMenuItem<Unit>(value: e, child: Text(e.string.tr())),
           )
           .toList(),
       onChanged: (Unit? newValue) {

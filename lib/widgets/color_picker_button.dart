@@ -80,10 +80,7 @@ class _ColorPickerButtonState extends State<ColorPickerButton> {
             backgroundColor: colors.surfaceContainerHighest,
             side: BorderSide(color: colors.outline),
             minimumSize: const Size(64, 56),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             alignment: Alignment.centerLeft,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -109,26 +106,21 @@ class _ColorPickerButtonState extends State<ColorPickerButton> {
                   children: [
                     Text(
                       "color".tr(),
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                     Text(
                       colorLabel,
-                      style: theme.textTheme.bodyLarge
-                          ?.copyWith(
-                            color: colors.onSurface,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Icons.palette_outlined,
-                color: colors.onSurfaceVariant,
-              ),
+              Icon(Icons.palette_outlined, color: colors.onSurfaceVariant),
             ],
           ),
         ),
