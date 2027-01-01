@@ -1,51 +1,33 @@
 import 'package:material_ui/material_ui.dart' hide Notification;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:take_your_meds/app.dart';
 
 import 'package:take_your_meds/common/notification_handler.dart';
 import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/widgets/reminder.dart' as reminder_page;
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
-class ReminderList extends StatefulWidget {
+class ReminderList extends ConsumerStatefulWidget {
   const ReminderList({super.key});
 
   @override
-  State<StatefulWidget> createState() => ReminderListState();
+  ConsumerState<ReminderList> createState() => ReminderListState();
 }
 
-class ReminderListState extends State<ReminderList> {
-  List<Reminder>? reminders;
-
-  @override
-  void initState() {
-    super.initState();
-    fetchReminders();
-  }
-
-  Future<void> fetchReminders() async {
-    List<Reminder> fetched = await ReminderRepository.getAll();
-
-    if (mounted) {
-      setState(() {
-        reminders = fetched;
-      });
-    }
-  }
-
+class ReminderListState extends ConsumerState<ReminderList> {
   /// Persists a toggle (or edit) coming from the reminder row, then re-syncs its
   /// notification: any previously scheduled alarm for this reminder is cancelled
   /// first so edits and disables take effect instead of stacking duplicates, and
   /// [App.scheduleReminder] re-arms it (a no-op for disabled reminders). One-shot
   /// alarms that just expired are pushed to tomorrow's same time by the caller.
+  /// The list itself refreshes through [remindersProvider].
   Future<void> replaceReminder(Reminder newVal) async {
-    int i = reminders!.indexWhere((reminder) => reminder.id == newVal.id);
-    reminders![i] = newVal;
-
     await ReminderRepository.update(newVal);
 
     // Drop this reminder's old alarms (Android persists them across restarts,
@@ -55,8 +37,6 @@ class ReminderListState extends State<ReminderList> {
   }
 
   void switchSave(bool newVal, Reminder element) {
-    setState(() {});
-
     if (!element.recurrent) {
       DateTime now = DateTime.now();
       DateTime time = element.time;
@@ -88,11 +68,6 @@ class ReminderListState extends State<ReminderList> {
     if (result is Reminder) {
       // Update reminder
       await replaceReminder(result);
-
-      // Tell ui to rebuild
-      if (mounted) {
-        setState(() {});
-      }
     }
   }
 
@@ -114,12 +89,6 @@ class ReminderListState extends State<ReminderList> {
       // Drop any pending alarms before removing the row, so a deleted
       // reminder never fires later (Android repeats persist across restarts).
       await NotificationHandler.cancelReminder(element.id ?? -1);
-
-      reminders!.remove(element);
-
-      if (mounted) {
-        setState(() {});
-      }
 
       await ReminderRepository.delete(element.id!);
     }
@@ -165,7 +134,7 @@ class ReminderListState extends State<ReminderList> {
     }
 
     return Card(
-      key: UniqueKey(),
+      key: ValueKey<int?>(element.id),
       margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
       child: ListTile(
         onTap: () => showReminder(element),
@@ -196,24 +165,31 @@ class ReminderListState extends State<ReminderList> {
 
   @override
   Widget build(BuildContext context) {
-    if (reminders == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    final AsyncValue<List<Reminder>> asyncReminders = ref.watch(
+      remindersProvider,
+    );
 
-    if (reminders!.isEmpty) {
-      return Center(
-        child: Text(
-          "no_reminder".tr(),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      );
-    }
+    return asyncReminders.when(
+      data: (List<Reminder> reminders) {
+        if (reminders.isEmpty) {
+          return Center(
+            child: Text(
+              "no_reminder".tr(),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        }
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      children: reminders!.map(_reminderTile).toList(),
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: reminders.map(_reminderTile).toList(),
+        );
+      },
+      error: (Object error, StackTrace stackTrace) =>
+          Center(child: Text('$error')),
+      loading: () => const Center(child: CircularProgressIndicator()),
     );
   }
 }

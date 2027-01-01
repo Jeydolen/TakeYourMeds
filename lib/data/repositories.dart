@@ -82,6 +82,16 @@ abstract final class MedRepository {
     return rows.map(fromRow).toList();
   }
 
+  /// Streams active medications in list order, re-emitting after any write to
+  /// the meds table. Mirrors [getAll] so widgets can drop their local copies.
+  static Stream<List<Medication>> watchActive() {
+    return (appDatabase.select(appDatabase.meds)
+          ..where((t) => t.active.equals(1))
+          ..orderBy([(t) => OrderingTerm(expression: t.orderInt)]))
+        .watch()
+        .map((List<MedRow> rows) => rows.map(fromRow).toList());
+  }
+
   /// Smallest unused `order_int` among active medications. The old app used
   /// `last_insert_rowid()`; this keeps positions strictly growing while being
   /// readable from the typed API. The medications table is tiny, so the max
@@ -203,6 +213,43 @@ abstract final class EventRepository {
     final List<MedEvent> events = List<MedEvent>.of(await _getJoined());
     events.sort((a, b) => a.datetime.compareTo(b.datetime));
     return events;
+  }
+
+  /// Streams all events joined with their medication, in chronological order.
+  ///
+  /// Watches a SQL join so drift re-emits whenever either the events or the
+  /// meds table changes (renaming/favoriting a medication updates its events
+  /// too). The rows still go through [fromJoin], keeping the legacy tolerance
+  /// (NULL dates skipped, TEXT quantities parsed) and the INNER JOIN drop of
+  /// events whose medication no longer exists.
+  static Stream<List<MedEvent>> watchAllWithMedication() {
+    final JoinedSelectStatement<HasResultSet, dynamic> query = appDatabase
+        .select(appDatabase.events)
+        .join(<Join>[
+          innerJoin(
+            appDatabase.meds,
+            appDatabase.meds.uid.equalsExp(appDatabase.events.medUid),
+          ),
+        ]);
+
+    return query.watch().map((List<TypedResult> rows) {
+      final List<MedEvent> events = <MedEvent>[];
+
+      for (final TypedResult row in rows) {
+        final EventRow event = row.readTable(appDatabase.events);
+        final Medication medication = MedRepository.fromRow(
+          row.readTable(appDatabase.meds),
+        );
+
+        final MedEvent? parsed = fromJoin(event, medication);
+        if (parsed != null) {
+          events.add(parsed);
+        }
+      }
+
+      events.sort((a, b) => a.datetime.compareTo(b.datetime));
+      return events;
+    });
   }
 
   /// All events whose date falls within [from]..[to], each joined with its
@@ -346,6 +393,14 @@ abstract final class MoodRepository {
     return rows.map(fromRow).toList();
   }
 
+  /// Streams all moods ordered by date, re-emitting after any write.
+  static Stream<List<MoodEvent>> watchAll() {
+    return (appDatabase.select(appDatabase.moods)
+          ..orderBy([(t) => OrderingTerm(expression: t.date)]))
+        .watch()
+        .map((List<MoodRow> rows) => rows.map(fromRow).toList());
+  }
+
   static Future<void> insert(MoodEvent mood) async {
     await appDatabase
         .into(appDatabase.moods)
@@ -385,6 +440,14 @@ abstract final class ReminderRepository {
         .get();
 
     return rows.map(fromRow).toList();
+  }
+
+  /// Streams every reminder, re-emitting after any write.
+  static Stream<List<Reminder>> watchAll() {
+    return appDatabase
+        .select(appDatabase.reminders)
+        .watch()
+        .map((List<ReminderRow> rows) => rows.map(fromRow).toList());
   }
 
   /// Inserts a new reminder and returns it with its primary key filled in.

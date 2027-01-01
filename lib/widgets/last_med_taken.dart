@@ -1,53 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:take_your_meds/common/med_event.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
-class LastMedTaken extends StatefulWidget {
+class LastMedTaken extends ConsumerWidget {
   const LastMedTaken({super.key});
 
-  @override
-  State<StatefulWidget> createState() => LastMedTakenState();
-}
-
-class LastMedTakenState extends State<LastMedTaken> {
-  Widget lastTaken = const SizedBox();
-  Widget lastFavoriteTaken = const SizedBox();
-
-  @override
-  void initState() {
-    super.initState();
-    initValues();
-  }
-
-  Future<void> initValues() async {
-    final Widget? lastTakenWidget = await getLastTaken();
-    final Widget? lastFavoriteWidget = await getLastTaken(isFavorite: true);
-
-    if (!mounted) {
-      return;
+  Widget _eventText(BuildContext context, MedEvent? event, String type) {
+    if (event == null) {
+      return const SizedBox();
     }
-
-    setState(() {
-      lastTaken = lastTakenWidget ?? const SizedBox();
-      lastFavoriteTaken = lastFavoriteWidget ?? const SizedBox();
-    });
-  }
-
-  Future<Widget?> getLastTaken({bool isFavorite = false}) async {
-    if (!isDatabaseAvailable) {
-      return null;
-    }
-
-    final event = await EventRepository.latest(isFavorite: isFavorite);
-    if (event == null || !mounted) {
-      return null;
-    }
-
-    String type = isFavorite ? "last_favorite_taken" : "last_taken";
 
     return SizedBox(
-      width: MediaQuery.of(context).size.width * .8,
+      width: MediaQuery.sizeOf(context).width * .8,
       child:
           Text(
             type,
@@ -68,17 +36,37 @@ class LastMedTakenState extends State<LastMedTaken> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The provider stream is only opened when the database is usable so the
+    // home page still renders in the degraded startup state.
+    final List<MedEvent> events = isDatabaseAvailable
+        ? (ref.watch(eventsProvider).value ?? const <MedEvent>[])
+        : const <MedEvent>[];
+
+    // eventsProvider emits chronologically: walk backwards to find the last
+    // recorded event and the last one attached to a favorite medication.
+    MedEvent? lastTaken;
+    MedEvent? lastFavoriteTaken;
+    for (final MedEvent event in events.reversed) {
+      lastTaken ??= event;
+      if (lastFavoriteTaken == null && event.medication.favorite) {
+        lastFavoriteTaken = event;
+      }
+      if (lastFavoriteTaken != null) {
+        break;
+      }
+    }
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: lastTaken,
+          child: _eventText(context, lastTaken, "last_taken"),
         ),
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: lastFavoriteTaken,
+          child: _eventText(context, lastFavoriteTaken, "last_favorite_taken"),
         ),
       ],
     );

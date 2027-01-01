@@ -1,22 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/medication.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
-class MedsList extends StatefulWidget {
-  const MedsList({super.key, required this.medications});
-  final List<Medication> medications;
+class MedsList extends ConsumerStatefulWidget {
+  const MedsList({super.key});
 
   @override
-  State<StatefulWidget> createState() => MedsListState();
+  ConsumerState<MedsList> createState() => MedsListState();
 }
 
-class MedsListState extends State<MedsList> {
+class MedsListState extends ConsumerState<MedsList> {
   bool edit = false;
-  late List<Medication> json;
 
   Widget emptyList() {
     final ThemeData theme = Theme.of(context);
@@ -43,24 +43,24 @@ class MedsListState extends State<MedsList> {
     );
   }
 
-  void reorderList(int oldIndex, int newIndex) {
+  void reorderList(List<Medication> meds, int oldIndex, int newIndex) {
     // onReorderItem already provides the index relative to the list after
-    // removal, no manual adjustment is needed here.
-    final Medication item = json.removeAt(oldIndex);
-    json.insert(newIndex, item);
-    setState(() {});
-    MedRepository.reorder(json);
+    // removal, no manual adjustment is needed here. The provider stream emits
+    // the reordered list once the repository persisted the new order.
+    final List<Medication> reordered = List<Medication>.of(meds);
+    final Medication item = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, item);
+    MedRepository.reorder(reordered);
   }
 
   Future<void> removeMed(Medication element) async {
+    final bool wasLast = (ref.read(medsProvider).value?.length ?? 0) <= 1;
+
     await MedRepository.deactivate(element.uid);
 
-    if (mounted) {
+    if (mounted && wasLast) {
       setState(() {
-        json.remove(element);
-        if (json.isEmpty) {
-          edit = false;
-        }
+        edit = false;
       });
     }
   }
@@ -70,33 +70,15 @@ class MedsListState extends State<MedsList> {
   }
 
   Future<void> editMed(Medication med) async {
-    final Medication? updated = await Navigator.pushNamed<Medication>(
-      context,
-      '/edit_med',
-      arguments: med,
-    );
-    if (updated == null) return;
-    setState(() {
-      json[json.indexOf(med)] = updated;
-    });
+    await Navigator.pushNamed<Medication>(context, '/edit_med', arguments: med);
   }
 
   Future<void> addMed() async {
-    Medication? result = await Navigator.pushNamed<Medication>(
-      context,
-      "/add_med",
-    );
-    if (result == null) {
-      return;
-    }
-
-    setState(() {
-      json.add(result);
-    });
+    await Navigator.pushNamed<Medication>(context, "/add_med");
   }
 
-  void editList() {
-    if (json.isEmpty) {
+  void editList(List<Medication> meds) {
+    if (meds.isEmpty) {
       return;
     }
 
@@ -148,12 +130,6 @@ class MedsListState extends State<MedsList> {
 
     if (doUpdate == true) {
       MedRepository.toggleFavorite(element.uid, !favorite);
-
-      if (mounted) {
-        setState(() {
-          json[json.indexOf(element)] = element.copyWith(favorite: !favorite);
-        });
-      }
     }
   }
 
@@ -163,11 +139,11 @@ class MedsListState extends State<MedsList> {
         : Colors.black;
   }
 
-  List<Widget> generateElements(List<Medication> json) {
+  List<Widget> generateElements(List<Medication> meds) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return json.asMap().entries.map((entry) {
+    return meds.asMap().entries.map((entry) {
       final int index = entry.key;
       final Medication element = entry.value;
       final bool hasCustomColor = element.color != null;
@@ -183,7 +159,7 @@ class MedsListState extends State<MedsList> {
       // default handles (see [build]): holding a row starts a drag on every
       // platform, so nothing has to be stacked over the row buttons.
       return ReorderableDelayedDragStartListener(
-        key: UniqueKey(),
+        key: ValueKey<String>(element.uid),
         index: index,
         child: Card(
           margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
@@ -255,26 +231,31 @@ class MedsListState extends State<MedsList> {
   }
 
   @override
-  void initState() {
-    super.initState();
-
-    json = List.from(widget.medications);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<Medication>> asyncMeds = ref.watch(medsProvider);
+
+    if (asyncMeds.isLoading && !asyncMeds.hasValue) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (asyncMeds.hasError && !asyncMeds.hasValue) {
+      return Scaffold(body: Center(child: Text('${asyncMeds.error}')));
+    }
+
+    final List<Medication> meds = asyncMeds.value ?? const <Medication>[];
+
     return Scaffold(
       appBar: AppBar(
         title: Text("took_med_general".tr()),
         actions: [
           IconButton(
             tooltip: (edit ? "cancel" : "edit").tr(),
-            onPressed: editList,
+            onPressed: () => editList(meds),
             icon: Icon(edit ? Icons.cancel : Icons.edit),
           ),
         ],
       ),
-      body: json.isEmpty
+      body: meds.isEmpty
           ? emptyList()
           : Column(
               children: [
@@ -283,21 +264,23 @@ class MedsListState extends State<MedsList> {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                     child: Text(
                       "edit_mode_hint".tr(),
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 Expanded(
                   child: ReorderableListView(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    onReorderItem: reorderList,
+                    onReorderItem: (int oldIndex, int newIndex) =>
+                        reorderList(meds, oldIndex, newIndex),
                     // On desktop platforms the library would otherwise stack
                     // its own default drag handle over the trailing edge of
                     // every row, covering the delete button in edit mode. Drag
                     // handles are now built explicitly by generateElements,
                     // so no widget overlaps the row buttons.
                     buildDefaultDragHandles: false,
-                    children: generateElements(json),
+                    children: generateElements(meds),
                   ),
                 ),
                 SafeArea(

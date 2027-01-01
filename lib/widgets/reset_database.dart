@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:take_your_meds/common/notification_handler.dart';
 import 'package:take_your_meds/data/app_database.dart';
 import 'package:take_your_meds/data/repositories.dart';
-import 'package:take_your_meds/pages/misc.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
@@ -51,7 +50,6 @@ class ResetDatabaseWidgetState extends State<ResetDatabaseWidget> {
       if (!mounted) {
         return;
       }
-      MiscPage.reloadPage(context);
       _showSnackBar(context, "reset_db_done");
     } catch (_) {
       // A failed transaction (locked or corrupt database, ...) leaves the

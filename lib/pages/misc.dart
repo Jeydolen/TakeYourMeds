@@ -5,32 +5,14 @@ import 'package:take_your_meds/widgets/moods.dart';
 import 'package:take_your_meds/widgets/import_export.dart';
 import 'package:take_your_meds/widgets/reset_database.dart';
 
-class MiscPage extends StatefulWidget {
+class MiscPage extends StatelessWidget {
   const MiscPage({super.key});
-
-  static void reloadPage(BuildContext context) {
-    // Null-safe: the misc page hosts the data tools, but tests (and any
-    // future host) may build them standalone.
-    context.findAncestorStateOfType<MiscPageState>()?.reloadPage();
-  }
-
-  @override
-  State<StatefulWidget> createState() => MiscPageState();
-}
-
-class MiscPageState extends State<MiscPage> {
-  Key key = UniqueKey();
-
-  void reloadPage() {
-    setState(() {
-      key = UniqueKey();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
+    // Data widgets rebuilt here read the shared providers, so a reset or an
+    // import is reflected automatically without a page-level reload hack.
     return Scaffold(
-      key: key,
       appBar: AppBar(title: const Text("misc").tr()),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 16),

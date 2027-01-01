@@ -1,31 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/reminder.dart' as reminder_model;
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 
-class Reminder extends StatefulWidget {
+class Reminder extends ConsumerStatefulWidget {
   const Reminder(this.reminder, {super.key});
 
   final reminder_model.Reminder reminder;
 
   @override
-  State<StatefulWidget> createState() => ReminderState();
+  ConsumerState<Reminder> createState() => ReminderState();
 }
 
-class ReminderState extends State<Reminder> {
+class ReminderState extends ConsumerState<Reminder> {
   late reminder_model.Reminder reminder;
   late DateTime reminderTime;
   late bool recurrent;
   DateTime? time;
-  Widget? dropdown;
   String currMed = "none";
-  List<Medication>? medList;
 
   Map<String, bool> days = {
     "mon": true,
@@ -53,8 +53,6 @@ class ReminderState extends State<Reminder> {
     for (String key in days.keys) {
       days[key] = reminder.days.contains(key);
     }
-
-    generateDropDown();
   }
 
   /// Rebuilds the edited reminder as a brand-new [Reminder] (the model is
@@ -95,18 +93,8 @@ class ReminderState extends State<Reminder> {
     });
   }
 
-  Future<void> generateDropDown() async {
-    List<Medication> medications = await MedRepository.getAll();
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      medList = medications;
-    });
-
-    List<DropdownMenuItem<String>> dropDownMeds = generateDropdownItems(
+  Widget _medicationDropdown(List<Medication> medications) {
+    final List<DropdownMenuItem<String>> dropDownMeds = generateDropdownItems(
       medications,
     );
 
@@ -124,14 +112,12 @@ class ReminderState extends State<Reminder> {
       currMed = "none";
     }
 
-    setState(() {
-      dropdown = DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: currMed,
-        onChanged: (value) => changeMed(value!),
-        items: dropDownMeds,
-      );
-    });
+    return DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: currMed,
+      onChanged: (value) => changeMed(value!),
+      items: dropDownMeds,
+    );
   }
 
   Widget _dayChip(String day) {
@@ -144,11 +130,14 @@ class ReminderState extends State<Reminder> {
 
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<Medication>> asyncMeds = ref.watch(medsProvider);
+    final List<Medication>? medList = asyncMeds.value;
+
     String medName = reminder.medUid ?? "none";
     if (medList != null && medName != "none") {
       // The attached medication may have been deleted since: look it up
       // without firstWhere's StateError and degrade to "none".
-      final Iterable<Medication> matches = medList!.where(
+      final Iterable<Medication> matches = medList.where(
         (element) => element.uid == medName,
       );
       medName = matches.isEmpty ? "none" : matches.first.name;
@@ -170,7 +159,12 @@ class ReminderState extends State<Reminder> {
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          dropdown ?? const Center(child: CircularProgressIndicator()),
+          asyncMeds.when(
+            data: (List<Medication> medications) =>
+                _medicationDropdown(medications),
+            error: (Object error, StackTrace stackTrace) => Text('$error'),
+            loading: () => const Center(child: CircularProgressIndicator()),
+          ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 12,

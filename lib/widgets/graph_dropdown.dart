@@ -25,7 +25,6 @@ class GraphDropdown extends StatefulWidget {
 class GraphDropdownState extends State<GraphDropdown> {
   late int selectedYear;
   late Month selectedMonth;
-  late List<int> years;
 
   @override
   void initState() {
@@ -34,18 +33,22 @@ class GraphDropdownState extends State<GraphDropdown> {
     final DateTime now = DateTime.now();
     selectedYear = now.year;
     selectedMonth = Month.values[now.month - 1];
+  }
 
+  /// Years to offer, recomputed from the latest events so a new/removed year
+  /// updates the menu when the events stream re-emits.
+  List<int> _availableYears() {
+    final DateTime now = DateTime.now();
     if (widget.events.isEmpty) {
-      years = <int>[now.year];
-      return;
+      return <int>[now.year];
     }
 
-    // medEvents are sorted by date in getMedEvents()
+    // events are sorted by date by the parent page
     final DateTime firstDate = widget.events[0].datetime;
     final int lastYear = widget.events[widget.events.length - 1].datetime.year;
     final int firstYear = firstDate.year < now.year ? firstDate.year : now.year;
     final int finalYear = lastYear > now.year ? lastYear : now.year;
-    years = <int>[for (int year = firstYear; year <= finalYear; year++) year];
+    return <int>[for (int year = firstYear; year <= finalYear; year++) year];
   }
 
   void changeMonth(Month month) {
@@ -71,6 +74,8 @@ class GraphDropdownState extends State<GraphDropdown> {
     if (widget.events.isEmpty) {
       return const SizedBox();
     }
+
+    final List<int> years = _availableYears();
 
     return Row(
       children: [

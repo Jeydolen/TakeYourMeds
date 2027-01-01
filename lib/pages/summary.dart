@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/common/export_service.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/mood_event.dart';
 import 'package:take_your_meds/common/enums/supported_formats.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
 import 'package:take_your_meds/pages/graphs.dart';
@@ -16,23 +18,15 @@ import 'package:take_your_meds/widgets/export_dialog.dart';
 import 'package:take_your_meds/widgets/export_feedback.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
-class SummaryPage extends StatefulWidget {
+class SummaryPage extends ConsumerStatefulWidget {
   const SummaryPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => SummaryPageState();
+  ConsumerState<SummaryPage> createState() => SummaryPageState();
 }
 
-class SummaryPageState extends State<SummaryPage> {
-  late Future<List<MedEvent>> summary;
+class SummaryPageState extends ConsumerState<SummaryPage> {
   bool addMoods = true;
-
-  /// Re-fetches events when the summary tab becomes active again.
-  void refresh() {
-    setState(() {
-      summary = EventRepository.getAllWithMedication();
-    });
-  }
 
   void showGraph() {
     Navigator.push(
@@ -70,7 +64,7 @@ class SummaryPageState extends State<SummaryPage> {
   }
 
   Future<void> convertTo(SupportedFormats format, bool doShare) async {
-    List<MedEvent> eventList = await summary;
+    List<MedEvent> eventList = await ref.read(eventsProvider.future);
     List<MoodEvent> moodList = [];
     if (addMoods) {
       moodList = await MoodRepository.getAll();
@@ -162,53 +156,38 @@ class SummaryPageState extends State<SummaryPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
-
-    summary = EventRepository.getAllWithMedication();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<MedEvent>>(
-      future: summary,
-      builder: (context, snapshot) {
-        Widget widget;
-        if (snapshot.hasData) {
-          widget = SummaryCalendar(
-            medEvents: snapshot.data ?? [],
-            removeEvent: removeEvent,
-          );
-        } else if (snapshot.hasError) {
-          widget = Center(child: Text('${snapshot.error}'));
-        } else {
-          widget = const Center(child: CircularProgressIndicator());
-        }
+    final AsyncValue<List<MedEvent>> events = ref.watch(eventsProvider);
+    final Widget widget = events.when(
+      data: (List<MedEvent> medEvents) =>
+          SummaryCalendar(medEvents: medEvents, removeEvent: removeEvent),
+      error: (Object error, StackTrace stackTrace) =>
+          Center(child: Text('$error')),
+      loading: () => const Center(child: CircularProgressIndicator()),
+    );
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text("summary".tr()),
-            actions: [
-              IconButton(
-                tooltip: "graphs".tr(),
-                onPressed: showGraph,
-                icon: const Icon(Icons.bar_chart),
-              ),
-              IconButton(
-                tooltip: "export_summary".tr(),
-                onPressed: () => showExportDialog(false),
-                icon: const Icon(Icons.save),
-              ),
-              IconButton(
-                tooltip: "share".tr(),
-                onPressed: () => showExportDialog(true),
-                icon: const Icon(Icons.share),
-              ),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Text("summary".tr()),
+        actions: [
+          IconButton(
+            tooltip: "graphs".tr(),
+            onPressed: showGraph,
+            icon: const Icon(Icons.bar_chart),
           ),
-          body: widget,
-        );
-      },
+          IconButton(
+            tooltip: "export_summary".tr(),
+            onPressed: () => showExportDialog(false),
+            icon: const Icon(Icons.save),
+          ),
+          IconButton(
+            tooltip: "share".tr(),
+            onPressed: () => showExportDialog(true),
+            icon: const Icon(Icons.share),
+          ),
+        ],
+      ),
+      body: widget,
     );
   }
 }

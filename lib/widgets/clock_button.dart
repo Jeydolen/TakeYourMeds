@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 class ClockButton extends StatefulWidget {
-  const ClockButton(this.takeMed, {super.key});
+  const ClockButton({super.key});
 
-  final Function takeMed;
   @override
   State<ClockButton> createState() => _ClockButtonState();
 }
@@ -18,13 +17,6 @@ class _ClockButtonState extends State<ClockButton> {
 
   Future<void> takeMed() async {
     await Navigator.pushNamed(context, '/took_med');
-
-    if (!mounted) {
-      return;
-    }
-
-    // TODO: Only rebuild when med is taken
-    widget.takeMed();
   }
 
   void _updateTime() {

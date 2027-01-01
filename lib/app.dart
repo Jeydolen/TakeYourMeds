@@ -119,19 +119,16 @@ class App extends StatefulWidget {
 class _AppState extends State<App> {
   int _selectedId = 0;
   final Set<int> _loadedTabs = <int>{0};
-  final GlobalKey<SummaryPageState> _summaryKey = GlobalKey<SummaryPageState>();
-  final GlobalKey<RemindersPageState> _remindersKey =
-      GlobalKey<RemindersPageState>();
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
-    _pages = <Widget>[
-      const HomePage(),
-      SummaryPage(key: _summaryKey),
-      RemindersPage(key: _remindersKey),
-      const MiscPage(),
+    _pages = const <Widget>[
+      HomePage(),
+      SummaryPage(),
+      RemindersPage(),
+      MiscPage(),
     ];
   }
 
@@ -144,14 +141,6 @@ class _AppState extends State<App> {
       _selectedId = index;
       _loadedTabs.add(index);
     });
-
-    // Tab pages now stay alive (and keep scroll/selection state), so data that
-    // can change from another tab must be refreshed when the tab is revisited.
-    if (index == 1) {
-      _summaryKey.currentState?.refresh();
-    } else if (index == 2) {
-      _remindersKey.currentState?.reloadPage();
-    }
   }
 
   @override

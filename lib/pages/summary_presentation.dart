@@ -1,52 +1,67 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/utils.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
-import 'package:take_your_meds/data/repositories.dart';
+import 'package:take_your_meds/data/providers.dart';
 
-class SummaryPresentationPage extends StatefulWidget {
+class SummaryPresentationPage extends ConsumerStatefulWidget {
   const SummaryPresentationPage({super.key, required this.event});
   final MedEvent event;
 
   @override
-  State<StatefulWidget> createState() => SummaryPresentationPageState();
+  ConsumerState<SummaryPresentationPage> createState() =>
+      SummaryPresentationPageState();
 }
 
-class SummaryPresentationPageState extends State<SummaryPresentationPage> {
+class SummaryPresentationPageState
+    extends ConsumerState<SummaryPresentationPage> {
   late MedEvent event;
   bool edit = false;
-  List<Medication>? meds;
-  Widget dropDown = const Center(child: CircularProgressIndicator());
 
-  void editEvent(String? uid) async {
+  void editEvent(String? uid) {
     if (uid != null && uid != event.uid) {
+      final List<Medication> meds =
+          ref.read(medsProvider).value ?? const <Medication>[];
       setState(() {
-        Medication med = meds!.firstWhere((element) => element.uid == uid);
+        Medication med = meds.firstWhere((element) => element.uid == uid);
         event = event.copyWithMedication(med);
       });
     }
   }
 
-  Future<void> generateDropDown() async {
-    meds ??= await MedRepository.getAll();
-
-    List<DropdownMenuItem<String>> a = generateDropdownItems(meds ?? []);
-    if (!mounted) {
-      return;
+  Widget _buildDropDown(AsyncValue<List<Medication>> asyncMeds) {
+    if (asyncMeds.isLoading && !asyncMeds.hasValue) {
+      return const Center(child: CircularProgressIndicator());
     }
-    setState(() {
-      dropDown = (a.length == 1)
-          ? Text("one_med_length".tr())
-          : DropdownButtonFormField<String>(
-              initialValue: event.uid,
-              isExpanded: true,
-              onChanged: (value) => editEvent(value),
-              items: a,
-            );
-    });
+    if (asyncMeds.hasError && !asyncMeds.hasValue) {
+      return Center(child: Text('${asyncMeds.error}'));
+    }
+
+    final List<Medication> meds = asyncMeds.value ?? const <Medication>[];
+    if (meds.length == 1) {
+      return Text("one_med_length".tr());
+    }
+
+    final List<DropdownMenuItem<String>> items = generateDropdownItems(meds);
+    if (!items.any((item) => item.value == event.uid)) {
+      // Events keep their history when a medication is soft-deleted: keep the
+      // current medication selectable so the dropdown always matches the event.
+      items.insert(
+        0,
+        generateDropdownItems(<Medication>[event.medication]).first,
+      );
+    }
+
+    return DropdownButtonFormField<String>(
+      initialValue: event.uid,
+      isExpanded: true,
+      onChanged: (value) => editEvent(value),
+      items: items,
+    );
   }
 
   void save() {
@@ -57,11 +72,11 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
   void initState() {
     super.initState();
     event = widget.event;
-    generateDropDown();
   }
 
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<Medication>> asyncMeds = ref.watch(medsProvider);
     final ThemeData theme = Theme.of(context);
     final TextTheme textTheme = theme.textTheme;
     final Icon editIcon = edit
@@ -88,7 +103,7 @@ class SummaryPresentationPageState extends State<SummaryPresentationPage> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: [
           if (edit)
-            dropDown
+            _buildDropDown(asyncMeds)
           else
             Text(
               "med_name".tr(args: [eventMed.name]),

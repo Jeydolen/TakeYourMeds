@@ -188,15 +188,12 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   }
 
   void showSummaryForDay() {
+    // The expanded page reads the shared providers itself: only the day to
+    // display has to travel through the route.
     Navigator.pushNamed(
       context,
       "/expanded_summary",
-      arguments: {
-        "day": _focusedDay,
-        "show_event": showEvent,
-        "remove_event": removeEvent,
-        "get_events_for_day": _getEventsForDay,
-      },
+      arguments: {"day": _focusedDay},
     );
   }
 

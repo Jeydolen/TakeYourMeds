@@ -1,43 +1,25 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/medication.dart';
-import 'package:take_your_meds/data/repositories.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/meds_list.dart';
 
-class TookMedPage extends StatefulWidget {
+class TookMedPage extends ConsumerWidget {
   const TookMedPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => TookMedPageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<List<Medication>> asyncMeds = ref.watch(medsProvider);
 
-class TookMedPageState extends State<TookMedPage> {
-  List<Medication>? meds;
-
-  @override
-  void initState() {
-    super.initState();
-    getMeds();
-  }
-
-  Future<void> getMeds() async {
-    final fetched = await MedRepository.getAll();
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      meds = fetched;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (meds == null) {
+    if (asyncMeds.isLoading && !asyncMeds.hasValue) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    return MedsList(medications: meds ?? []);
+    if (asyncMeds.hasError && !asyncMeds.hasValue) {
+      return Scaffold(body: Center(child: Text('${asyncMeds.error}')));
+    }
+
+    return const MedsList();
   }
 }

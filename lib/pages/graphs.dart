@@ -1,21 +1,22 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:take_your_meds/common/enums/month.dart';
 
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/med_event.dart';
-import 'package:take_your_meds/data/repositories.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/graph_dropdown.dart';
 
-class GraphsPage extends StatefulWidget {
+class GraphsPage extends ConsumerStatefulWidget {
   const GraphsPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => GraphsPageState();
+  ConsumerState<GraphsPage> createState() => GraphsPageState();
 }
 
-class GraphsPageState extends State<GraphsPage> {
+class GraphsPageState extends ConsumerState<GraphsPage> {
   static const List<Color> _lightChartPalette = <Color>[
     Color(0xFF1565C0),
     Color(0xFFC62828),
@@ -42,41 +43,21 @@ class GraphsPageState extends State<GraphsPage> {
     Color(0xFFE6EE9C),
   ];
 
-  Widget chart = const Center(child: CircularProgressIndicator());
-  Widget legend = const SizedBox();
-  Widget dropdowns = const SizedBox();
   int selectedYear = DateTime.now().year;
   Month selectedMonth = Month.values[DateTime.now().month - 1];
-  List<MedEvent>? medEvents;
-  List<List<MedEvent>>? filteredEvents;
-  List<Medication> filteredMeds = [];
+  final List<Medication> filteredMeds = <Medication>[];
 
-  @override
-  void initState() {
-    super.initState();
-
-    getMedEvents();
-    buildPage();
-  }
-
-  Future<void> getMedEvents() async {
-    DateTime monthStart = DateTime(selectedYear, selectedMonth.integer);
-    DateTime monthEnd = DateTime(selectedYear, selectedMonth.integer + 1);
-
-    List<MedEvent> events = await EventRepository.forMonth(
-      monthStart,
-      monthEnd,
-    );
-    // Sorting by date
-    events.sort((a, b) => a.datetime.compareTo(b.datetime));
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      medEvents = events;
-    });
+  /// Events of the selected month, derived from the shared events stream.
+  List<MedEvent> _eventsForSelectedMonth(List<MedEvent> events) {
+    final List<MedEvent> monthEvents = events
+        .where(
+          (MedEvent event) =>
+              event.datetime.year == selectedYear &&
+              event.datetime.month == selectedMonth.integer,
+        )
+        .toList();
+    monthEvents.sort((a, b) => a.datetime.compareTo(b.datetime));
+    return monthEvents;
   }
 
   List<List<MedEvent>> mergeEvents(List<MedEvent> events) {
@@ -133,12 +114,15 @@ class GraphsPageState extends State<GraphsPage> {
     filterEvents(med: med);
   }
 
-  void filterEvents({int? year, Month? month, Medication? med}) async {
-    await getMedEvents();
+  void filterEvents({int? year, Month? month, Medication? med}) {
+    // Year/month changes only move the local selection (see updateTime); the
+    // chart is derived from the shared events stream on the next build.
+    if (med == null) {
+      return;
+    }
 
-    List<List<MedEvent>> mergedEvents = mergeEvents(medEvents ?? []);
-    if (med != null) {
-      int index = filteredMeds.indexWhere((el) => el.uid == med.uid);
+    setState(() {
+      final int index = filteredMeds.indexWhere((el) => el.uid == med.uid);
 
       // Med not already disabled
       if (index == -1) {
@@ -146,22 +130,7 @@ class GraphsPageState extends State<GraphsPage> {
       } else {
         filteredMeds.removeAt(index);
       }
-
-      for (List<MedEvent> eventsInDay in mergedEvents) {
-        for (Medication filterMed in filteredMeds) {
-          eventsInDay.removeWhere((el) => el.medication.uid == filterMed.uid);
-        }
-      }
-    }
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      filteredEvents = mergedEvents;
     });
-    buildChart();
   }
 
   void updateTime(int year, Month month) {
@@ -171,27 +140,10 @@ class GraphsPageState extends State<GraphsPage> {
     });
   }
 
-  void buildPage() async {
-    if (medEvents == null) {
-      await getMedEvents();
-    }
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      dropdowns = GraphDropdown(
-        events: medEvents ??= [],
-        update: filterEvents,
-        updateTime: updateTime,
-      );
-    });
-
-    filterEvents();
-  }
-
-  ({Map<String, Color> colors, Widget legend}) buildLegend() {
+  ({Map<String, Color> colors, Widget legend}) buildLegend(
+    BuildContext context,
+    List<MedEvent> monthEvents,
+  ) {
     final ThemeData theme = Theme.of(context);
     final List<Color> palette = theme.brightness == Brightness.dark
         ? _darkChartPalette
@@ -199,14 +151,10 @@ class GraphsPageState extends State<GraphsPage> {
     final List<Medication> meds = [];
     final Map<String, Color> medsToColor = {};
 
-    for (MedEvent event in medEvents ?? []) {
-      final DateTime eventTime = event.datetime;
+    for (MedEvent event in monthEvents) {
       final Medication eventMed = event.medication;
 
-      // Taking only meds for selected month
-      if (eventTime.year == selectedYear &&
-          eventTime.month == selectedMonth.integer &&
-          !medsToColor.containsKey(eventMed.uid)) {
+      if (!medsToColor.containsKey(eventMed.uid)) {
         meds.add(eventMed);
         medsToColor[eventMed.uid] = palette[(meds.length - 1) % palette.length];
       }
@@ -250,23 +198,13 @@ class GraphsPageState extends State<GraphsPage> {
     );
   }
 
-  void buildChart() {
-    if (!mounted) {
-      return;
-    }
-
-    final ({Map<String, Color> colors, Widget legend}) legendData =
-        buildLegend();
-    final List<List<MedEvent>> events = (filteredEvents ?? [])
-        .where((dayEvents) => dayEvents.isNotEmpty)
-        .toList();
-
+  Widget buildChart(
+    BuildContext context,
+    List<List<MedEvent>> events,
+    Map<String, Color> colorsByUid,
+  ) {
     if (events.isEmpty) {
-      setState(() {
-        legend = legendData.legend;
-        chart = Center(child: Text("nothing_show".tr()));
-      });
-      return;
+      return Center(child: Text("nothing_show".tr()));
     }
 
     final ThemeData theme = Theme.of(context);
@@ -284,7 +222,7 @@ class GraphsPageState extends State<GraphsPage> {
         barRods.add(
           BarChartRodData(
             toY: event.quantity.toDouble(),
-            color: legendData.colors[event.medication.uid],
+            color: colorsByUid[event.medication.uid],
             borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
           ),
         );
@@ -297,7 +235,7 @@ class GraphsPageState extends State<GraphsPage> {
       color: colors.onSurfaceVariant,
     );
 
-    final BarChart barChart = BarChart(
+    return BarChart(
       BarChartData(
         barGroups: barGroups,
         gridData: const FlGridData(show: false),
@@ -338,20 +276,71 @@ class GraphsPageState extends State<GraphsPage> {
         ),
       ),
     );
-
-    setState(() {
-      legend = legendData.legend;
-      chart = barChart;
-    });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildBody(BuildContext context) {
     final double chartHeight = (MediaQuery.sizeOf(context).height * .45).clamp(
       240.0,
       420.0,
     );
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
 
+    if (asyncEvents.isLoading && !asyncEvents.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (asyncEvents.hasError && !asyncEvents.hasValue) {
+      return Center(child: Text('${asyncEvents.error}'));
+    }
+
+    final List<MedEvent> allEvents = asyncEvents.value ?? const <MedEvent>[];
+    final List<MedEvent> monthEvents = _eventsForSelectedMonth(allEvents);
+    final ({Map<String, Color> colors, Widget legend}) legendData = buildLegend(
+      context,
+      monthEvents,
+    );
+
+    final List<List<MedEvent>> mergedEvents = mergeEvents(monthEvents);
+    if (filteredMeds.isNotEmpty) {
+      for (final List<MedEvent> eventsInDay in mergedEvents) {
+        eventsInDay.removeWhere(
+          (el) => filteredMeds.any((med) => med.uid == el.medication.uid),
+        );
+      }
+    }
+    final List<List<MedEvent>> daysEvents = mergedEvents
+        .where((dayEvents) => dayEvents.isNotEmpty)
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: legendData.legend,
+        ),
+        SizedBox(
+          height: chartHeight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8, top: 16, bottom: 8),
+            child: buildChart(context, daysEvents, legendData.colors),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: GraphDropdown(
+            // Passing every event keeps the month/year selectors available
+            // even when the selected month has no events yet.
+            events: allEvents,
+            update: filterEvents,
+            updateTime: updateTime,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -364,26 +353,7 @@ class GraphsPageState extends State<GraphsPage> {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: legend,
-          ),
-          SizedBox(
-            height: chartHeight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8, top: 16, bottom: 8),
-              child: chart,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: dropdowns,
-          ),
-        ],
-      ),
+      body: _buildBody(context),
     );
   }
 }

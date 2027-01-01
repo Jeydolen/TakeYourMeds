@@ -1,24 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/app.dart';
 import 'package:take_your_meds/common/enums/day.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/reminder.dart';
 import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/time_button.dart';
 
-class AddReminderPage extends StatefulWidget {
+class AddReminderPage extends ConsumerStatefulWidget {
   const AddReminderPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => AddReminderPageState();
+  ConsumerState<AddReminderPage> createState() => AddReminderPageState();
 }
 
-class AddReminderPageState extends State<AddReminderPage> {
-  Widget dropdown = const Center(child: CircularProgressIndicator());
+class AddReminderPageState extends ConsumerState<AddReminderPage> {
   DateTime now = DateTime.now();
   String currMed = 'none';
   bool recurrent = false;
@@ -31,14 +32,6 @@ class AddReminderPageState extends State<AddReminderPage> {
     "sat": false,
     "sun": false,
   };
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Load dropdown
-    generateDropDown();
-  }
 
   Future<void> saveData() async {
     final Reminder reminder = Reminder.fromSelection(
@@ -78,35 +71,36 @@ class AddReminderPageState extends State<AddReminderPage> {
     });
   }
 
-  Future<void> generateDropDown() async {
-    List<Medication> medications = await MedRepository.getAll();
+  Widget _medicationDropdown(AsyncValue<List<Medication>> asyncMeds) {
+    return asyncMeds.when(
+      data: (List<Medication> medications) {
+        final List<DropdownMenuItem<String>> dropDownMeds =
+            generateDropdownItems(medications);
 
-    List<DropdownMenuItem<String>> dropDownMeds = generateDropdownItems(
-      medications,
+        // Adding default value
+        dropDownMeds.add(
+          DropdownMenuItem<String>(value: 'none', child: Text("none".tr())),
+        );
+
+        return DropdownButtonFormField<String>(
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: "medication".tr().capitalize(),
+          ),
+          initialValue: currMed,
+          onChanged: changeMed,
+          items: dropDownMeds,
+        );
+      },
+      error: (Object error, StackTrace stackTrace) => Text('$error'),
+      loading: () => const Center(child: CircularProgressIndicator()),
     );
-
-    // Adding default value
-    dropDownMeds.add(
-      DropdownMenuItem<String>(value: 'none', child: Text("none".tr())),
-    );
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      dropdown = DropdownButtonFormField<String>(
-        isExpanded: true,
-        decoration: InputDecoration(labelText: "medication".tr().capitalize()),
-        initialValue: currMed,
-        onChanged: changeMed,
-        items: dropDownMeds,
-      );
-    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<Medication>> asyncMeds = ref.watch(medsProvider);
+
     return Scaffold(
       appBar: AppBar(title: Text("add_reminder".tr())),
       body: ListView(
@@ -134,7 +128,7 @@ class AddReminderPageState extends State<AddReminderPage> {
             },
           ),
           const SizedBox(height: 8),
-          dropdown,
+          _medicationDropdown(asyncMeds),
           if (recurrent) ...[
             const SizedBox(height: 12),
             Wrap(

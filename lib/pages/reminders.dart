@@ -3,39 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/widgets/reminder_list.dart';
 
-class RemindersPage extends StatefulWidget {
+class RemindersPage extends StatelessWidget {
   const RemindersPage({super.key});
 
-  @override
-  State<StatefulWidget> createState() => RemindersPageState();
-}
-
-class RemindersPageState extends State<RemindersPage> {
-  Key key = UniqueKey();
-
-  void reloadPage() {
-    setState(() {
-      key = UniqueKey();
-    });
-  }
-
-  void addReminder() async {
-    var result = await Navigator.pushNamed(context, '/add_alarm');
-    if (result != null) {
-      reloadPage();
-    }
+  Future<void> addReminder(BuildContext context) async {
+    await Navigator.pushNamed(context, '/add_alarm');
   }
 
   @override
   Widget build(BuildContext context) {
-    // Alarms
+    // The list itself watches remindersProvider: no manual reload is needed
+    // when a reminder is added or edited on another page.
     return Scaffold(
-      key: key,
       appBar: AppBar(title: Text("reminders".tr())),
       floatingActionButton: FloatingActionButton(
         heroTag: "reminders_add_alarm_fab",
         tooltip: "add_reminder".tr(),
-        onPressed: addReminder,
+        onPressed: () => addReminder(context),
         child: const Icon(Icons.add_alarm),
       ),
       body: const ReminderList(),

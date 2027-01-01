@@ -1,79 +1,81 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/enums/mood.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/mood_event.dart';
 import 'package:take_your_meds/common/theme/mood_theme.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
+import 'package:take_your_meds/pages/summary_presentation.dart';
+import 'package:take_your_meds/widgets/cancel_button.dart';
+import 'package:take_your_meds/widgets/delete_button.dart';
 import 'package:take_your_meds/widgets/event_list.dart';
 
-class ExpandedSummaryPage extends StatefulWidget {
+class ExpandedSummaryPage extends ConsumerStatefulWidget {
   const ExpandedSummaryPage({super.key});
 
   @override
-  State<StatefulWidget> createState() => ExpandedSummaryPageState();
+  ConsumerState<ExpandedSummaryPage> createState() =>
+      ExpandedSummaryPageState();
 }
 
-class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
-  Widget view = const Center(child: CircularProgressIndicator());
-  List<dynamic> events = [];
-  List<MedEvent> medEvents = [];
-  Function? showEvt;
-  Function? removeEvt;
-  Function? getEvtForDay;
+class ExpandedSummaryPageState extends ConsumerState<ExpandedSummaryPage> {
   late DateTime day;
-  List<MoodEvent>? moods;
+
+  DateTime dateAtMidnight(DateTime time) {
+    return DateTime(time.year, time.month, time.day);
+  }
 
   void gotoDate(DateTime date) {
     // Recreate page with other day
     Navigator.pushReplacementNamed(
       context,
       "/expanded_summary",
-      arguments: {
-        "day": date,
-        "show_event": showEvt,
-        "remove_event": removeEvt,
-        "get_events_for_day": getEvtForDay,
-        "med_events": medEvents,
-      },
+      arguments: {"day": date},
     );
   }
 
-  void showEvent(MedEvent event) async {
-    if (showEvt != null) {
-      dynamic result = await showEvt!(event);
+  Future<void> showEvent(MedEvent event) async {
+    final MedEvent? result = await Navigator.push<MedEvent>(
+      context,
+      MaterialPageRoute(builder: (_) => SummaryPresentationPage(event: event)),
+    );
 
-      if (result != null) {
-        medEvents[medEvents.indexOf(event)] = result;
-        populateSummary();
-      }
+    if (result != null) {
+      await EventRepository.update(result);
     }
   }
 
-  void removeEvent(MedEvent event) async {
-    if (removeEvt != null) {
-      dynamic result = await removeEvt!(event);
+  Future<void> removeEvent(MedEvent event) async {
+    final AlertDialog dialog = AlertDialog(
+      title: const Text("del_event_title").tr(),
+      content: const Text("del_event").tr(
+        args: [
+          event.quantity.toString(),
+          event.medication.formattedDose,
+          event.medication.name,
+          // App locale, not the device's (see reminder_list.dart).
+          DateFormat.yMMMEd(
+            context.locale.toString(),
+          ).add_Hm().format(event.datetime),
+        ],
+      ),
+      actions: const [CancelButton(), DeleteButton()],
+    );
 
-      if (result is bool && result == true) {
-        medEvents.remove(event);
-        populateSummary();
-      }
+    // Show confirmation dialog
+    final bool? doRemove = await showDialog<bool>(
+      context: context,
+      builder: (_) => dialog,
+    );
+
+    if (doRemove == true) {
+      await EventRepository.delete(event);
     }
-  }
-
-  Future<void> getMoods() async {
-    var res = await MoodRepository.getAll();
-
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      moods = res;
-    });
   }
 
   Widget _sectionTitle(BuildContext context, String title) {
@@ -85,150 +87,127 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
     );
   }
 
-  void populateSummary() async {
-    if (moods == null) {
-      await getMoods();
+  Widget _buildSummary(
+    BuildContext context,
+    List<MedEvent> allEvents,
+    List<MoodEvent> moods,
+  ) {
+    final List<MedEvent> medEvents = allEvents
+        .where(
+          (MedEvent event) =>
+              event.datetime.year == day.year &&
+              event.datetime.month == day.month &&
+              event.datetime.day == day.day,
+        )
+        .toList();
+
+    final ThemeData theme = Theme.of(context);
+    final MoodPalette moodPalette = MoodPalette.of(context);
+
+    List<Map<String, dynamic>> total = [];
+    for (MedEvent event in medEvents) {
+      int index = total.indexWhere((element) => element["uid"] == event.uid);
+      if (index == -1) {
+        Medication eventMed = event.medication;
+        Map<String, dynamic> el = {
+          "uid": event.uid,
+          "name":
+              "${eventMed.name} ${eventMed.formattedDose} ${eventMed.unit.string}",
+          "unit": eventMed.unit.string,
+          "dose": eventMed.dose,
+          "quantity": event.quantity,
+        };
+
+        total.add(el);
+      } else {
+        Map<String, dynamic> el = total[index];
+        el["quantity"] = el["quantity"] + event.quantity;
+
+        total[index] = el;
+      }
     }
 
-    Widget body = Center(child: Text("nothing_show".tr()));
-
-    if (mounted) {
-      final ThemeData theme = Theme.of(context);
-      final MoodPalette moodPalette = MoodPalette.of(context);
-      List<Map<String, dynamic>> total = [];
-      for (MedEvent event in medEvents) {
-        int index = total.indexWhere((element) => element["uid"] == event.uid);
-        if (index == -1) {
-          Medication eventMed = event.medication;
-          Map<String, dynamic> el = {
-            "uid": event.uid,
-            "name":
-                "${eventMed.name} ${eventMed.formattedDose} ${eventMed.unit.string}",
-            "unit": eventMed.unit.string,
-            "dose": eventMed.dose,
-            "quantity": event.quantity,
-          };
-
-          total.add(el);
-        } else {
-          Map<String, dynamic> el = total[index];
-          el["quantity"] = el["quantity"] + event.quantity;
-
-          total[index] = el;
-        }
-      }
-
-      List<Widget> totalWidgets = [];
-      for (Map<String, dynamic> el in total) {
-        totalWidgets.add(
-          Card(
-            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-            child: ListTile(
-              leading: CircleAvatar(child: Text("${el["quantity"]}x")),
-              title: Text(el["name"].toString()),
-              trailing: Text(
-                "${formatDose(el["quantity"] * el["dose"])} ${el["unit"]}",
-              ),
+    List<Widget> totalWidgets = [];
+    for (Map<String, dynamic> el in total) {
+      totalWidgets.add(
+        Card(
+          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          child: ListTile(
+            leading: CircleAvatar(child: Text("${el["quantity"]}x")),
+            title: Text(el["name"].toString()),
+            trailing: Text(
+              "${formatDose(el["quantity"] * el["dose"])} ${el["unit"]}",
             ),
           ),
-        );
-      }
-
-      List<Widget> moodWidgets = [];
-      for (MoodEvent el in moods!) {
-        DateTime moodDate = el.datetime;
-        Duration timeDiff = moodDate.difference(day);
-        // Getting only moods for current day
-        if (timeDiff.isNegative || timeDiff > const Duration(days: 1)) {
-          continue;
-        }
-        Mood mood = el.mood;
-        final Color background = moodPalette.backgroundFor(mood);
-        final Color foreground = moodPalette.foregroundFor(mood);
-        moodWidgets.add(
-          Card(
-            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-            color: background,
-            child: ListTile(
-              leading: Icon(mood.icon, color: foreground),
-              title: Text(
-                tr(mood.string),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              trailing: Text(
-                DateFormat.Hm().format(moodDate),
-                style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
-              ),
-            ),
-          ),
-        );
-      }
-
-      body = ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          const SizedBox(height: 12),
-          _sectionTitle(context, "total"),
-          ...totalWidgets,
-          if (moodWidgets.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _sectionTitle(context, "mood"),
-            ...moodWidgets,
-          ],
-          const SizedBox(height: 8),
-          _sectionTitle(context, "summary"),
-          EventList(medEvents, showEvent, removeEvent, key: UniqueKey()),
-        ],
+        ),
       );
-
-      setState(() {
-        view = body;
-      });
     }
-  }
 
-  DateTime dateAtMidnight(DateTime time) {
-    return DateTime(time.year, time.month, time.day);
+    List<Widget> moodWidgets = [];
+    for (MoodEvent el in moods) {
+      DateTime moodDate = el.datetime;
+      Duration timeDiff = moodDate.difference(day);
+      // Getting only moods for current day
+      if (timeDiff.isNegative || timeDiff > const Duration(days: 1)) {
+        continue;
+      }
+      Mood mood = el.mood;
+      final Color background = moodPalette.backgroundFor(mood);
+      final Color foreground = moodPalette.foregroundFor(mood);
+      moodWidgets.add(
+        Card(
+          margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+          color: background,
+          child: ListTile(
+            leading: Icon(mood.icon, color: foreground),
+            title: Text(
+              tr(mood.string),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            trailing: Text(
+              DateFormat.Hm().format(moodDate),
+              style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        const SizedBox(height: 12),
+        _sectionTitle(context, "total"),
+        ...totalWidgets,
+        if (moodWidgets.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _sectionTitle(context, "mood"),
+          ...moodWidgets,
+        ],
+        const SizedBox(height: 8),
+        _sectionTitle(context, "summary"),
+        EventList(medEvents, showEvent, removeEvent, key: UniqueKey()),
+      ],
+    );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    dynamic events = ModalRoute.of(context)!.settings.arguments;
+    final dynamic arguments = ModalRoute.of(context)!.settings.arguments;
 
-    if (events["get_events_for_day"] is Function) {
-      getEvtForDay = events["get_events_for_day"];
+    if (arguments is Map && arguments["day"] is DateTime) {
+      day = dateAtMidnight(arguments["day"] as DateTime);
     }
-
-    if (events["day"] is DateTime) {
-      day = dateAtMidnight(events["day"]);
-      getMoods();
-    }
-
-    medEvents = getEvtForDay!(day);
-
-    if (events["show_event"] is Function) {
-      showEvt = events["show_event"];
-    }
-
-    if (events["remove_event"] is Function) {
-      removeEvt = events["remove_event"];
-    }
-
-    // Do not forget to update view
-    populateSummary();
   }
 
   @override
   void initState() {
     super.initState();
-
-    setState(() {
-      day = dateAtMidnight(DateTime.now());
-    });
+    day = dateAtMidnight(DateTime.now());
   }
 
   String dateToString(DateTime date) {
@@ -240,6 +219,27 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
     String dayOfEvents = dateToString(day);
     DateTime dayBefore = day.subtract(const Duration(days: 1));
     DateTime dayAfter = day.add(const Duration(days: 1));
+
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
+    final AsyncValue<List<MoodEvent>> asyncMoods = ref.watch(moodsProvider);
+
+    Widget body;
+    if ((asyncEvents.isLoading && !asyncEvents.hasValue) ||
+        (asyncMoods.isLoading && !asyncMoods.hasValue)) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if ((asyncEvents.hasError && !asyncEvents.hasValue) ||
+        (asyncMoods.hasError && !asyncMoods.hasValue)) {
+      final Object? error = asyncEvents.hasError && !asyncEvents.hasValue
+          ? asyncEvents.error
+          : asyncMoods.error;
+      body = Center(child: Text('$error'));
+    } else {
+      body = _buildSummary(
+        context,
+        asyncEvents.value ?? const <MedEvent>[],
+        asyncMoods.value ?? const <MoodEvent>[],
+      );
+    }
 
     // https://stackoverflow.com/questions/55050463/how-to-detect-swipe-in-flutter
     return SizedBox.expand(
@@ -296,7 +296,7 @@ class ExpandedSummaryPageState extends State<ExpandedSummaryPage> {
               ],
             ),
           ),
-          body: view,
+          body: body,
         ),
       ),
     );

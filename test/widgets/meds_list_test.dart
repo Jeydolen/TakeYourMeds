@@ -3,10 +3,12 @@
 // page). See lib/widgets/meds_list.dart.
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/meds_list.dart';
 
 import 'package:take_your_meds/common/enums/unit.dart';
@@ -31,18 +33,25 @@ Future<void> _pumpMedsList(
   await EasyLocalization.ensureInitialized();
 
   await tester.pumpWidget(
-    EasyLocalization(
-      supportedLocales: const <Locale>[Locale('en')],
-      path: 'assets/translations',
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          // Simulate a desktop platform: this is where ReorderableListView
-          // adds its own default drag handle on top of each row.
-          theme: ThemeData(platform: TargetPlatform.linux),
-          home: MedsList(medications: medications ?? _meds),
+    ProviderScope(
+      overrides: [
+        medsProvider.overrideWith(
+          (Ref ref) => Stream<List<Medication>>.value(medications ?? _meds),
+        ),
+      ],
+      child: EasyLocalization(
+        supportedLocales: const <Locale>[Locale('en')],
+        path: 'assets/translations',
+        child: Builder(
+          builder: (BuildContext context) => MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            // Simulate a desktop platform: this is where ReorderableListView
+            // adds its own default drag handle on top of each row.
+            theme: ThemeData(platform: TargetPlatform.linux),
+            home: const MedsList(),
+          ),
         ),
       ),
     ),

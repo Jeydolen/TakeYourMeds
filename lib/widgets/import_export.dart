@@ -15,7 +15,6 @@ import 'package:take_your_meds/data/app_database.dart';
 import 'package:take_your_meds/data/repositories.dart';
 import 'package:take_your_meds/widgets/export_feedback.dart';
 import 'package:take_your_meds/widgets/import_selection_dialog.dart';
-import 'package:take_your_meds/pages/misc.dart';
 
 class ImportExportWidget extends StatefulWidget {
   const ImportExportWidget({super.key});
@@ -156,13 +155,13 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
         return;
       }
 
-      // Reminders may reference imported meds: re-arm the alarm scheduler
-      // and refresh the misc page lists.
+      // Reminders may reference imported meds: re-arm the alarm scheduler.
+      // The misc page widgets read the shared providers, so the imported data
+      // appears without any manual refresh.
       await App.restoreScheduledReminders();
       if (!mounted) {
         return;
       }
-      MiscPage.reloadPage(context);
 
       if (summary.isEmpty && summary.skipped == 0) {
         _showImportSnackBar(context, "import_no_data");
