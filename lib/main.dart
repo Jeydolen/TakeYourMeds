@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform, kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:take_your_meds/data/app_database.dart';
 
 import 'package:take_your_meds/app.dart';
@@ -144,11 +145,16 @@ Future<void> main() async {
   await EasyLocalization.ensureInitialized();
 
   runApp(
-    EasyLocalization(
-      path: 'assets/translations',
-      supportedLocales: const [Locale('fr'), Locale('en')],
-      fallbackLocale: const Locale('en'),
-      child: const Main(),
+    // Phase 0 of the Riverpod migration: the ProviderScope is the container
+    // that will hold the app's providers. It changes no behavior on its own —
+    // it just gives the widget tree a place to read providers from later.
+    ProviderScope(
+      child: EasyLocalization(
+        path: 'assets/translations',
+        supportedLocales: const [Locale('fr'), Locale('en')],
+        fallbackLocale: const Locale('en'),
+        child: const Main(),
+      ),
     ),
   );
 
