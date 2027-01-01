@@ -14,6 +14,7 @@ import 'package:take_your_meds/data/app_database.dart';
 import 'package:take_your_meds/app.dart';
 
 import 'package:take_your_meds/common/notification_handler.dart';
+import 'package:take_your_meds/common/reminder_scheduler.dart';
 import 'package:take_your_meds/common/route_observer.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
 import 'package:take_your_meds/common/theme/dark_theme.dart';
@@ -167,7 +168,7 @@ Future<void> main() async {
   // instead of running before runApp(). Fire-and-forget on purpose: startup
   // stays responsive and failures are logged by the restore itself.
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    App.restoreScheduledReminders();
+    ReminderScheduler.restoreScheduledReminders();
 
     final ReceivedAction? action = launchAction;
 

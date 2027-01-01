@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
-import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/widgets/medication_color_drop.dart';
 
 /// The events registered for the day selected in [SummaryCalendar], as

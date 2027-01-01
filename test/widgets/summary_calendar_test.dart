@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,9 +12,13 @@ import 'package:take_your_meds/common/enums/unit.dart';
 import 'package:take_your_meds/common/med_event.dart';
 import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/theme/theme.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/summary_calendar.dart';
 
-Future<void> _pumpCalendar(
+/// Pumps [SummaryCalendar] with a controllable `eventsProvider` stream and
+/// returns its controller so tests can push new event lists (what drift does
+/// in production after a write).
+Future<StreamController<List<MedEvent>>> _pumpCalendar(
   WidgetTester tester, {
   List<MedEvent> medEvents = const <MedEvent>[],
 }) async {
@@ -22,24 +29,47 @@ Future<void> _pumpCalendar(
   rootBundle.evict('assets/translations/en.json');
   await EasyLocalization.ensureInitialized();
 
+  final StreamController<List<MedEvent>> controller =
+      StreamController<List<MedEvent>>();
+  addTearDown(controller.close);
+  controller.add(medEvents);
+
+  final List<MedEvent> current = List<MedEvent>.of(medEvents);
+
   await tester.pumpWidget(
-    EasyLocalization(
-      supportedLocales: const <Locale>[Locale('en')],
-      path: 'assets/translations',
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          theme: buildAppTheme(lightColorScheme),
-          home: Scaffold(
-            body: SummaryCalendar(medEvents: medEvents, removeEvent: (_, _) {}),
+    ProviderScope(
+      overrides: [eventsProvider.overrideWith((Ref ref) => controller.stream)],
+      child: EasyLocalization(
+        supportedLocales: const <Locale>[Locale('en')],
+        path: 'assets/translations',
+        child: Builder(
+          builder: (BuildContext context) => MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            theme: buildAppTheme(lightColorScheme),
+            home: Scaffold(
+              body: SummaryCalendar(
+                removeEvent: (MedEvent event, MedEvent? previousEvent) {
+                  if (previousEvent == null) {
+                    current.remove(event);
+                  } else {
+                    final int index = current.indexOf(previousEvent);
+                    if (index != -1) {
+                      current[index] = event;
+                    }
+                  }
+                  controller.add(List<MedEvent>.of(current));
+                },
+              ),
+            ),
           ),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+  return controller;
 }
 
 SegmentedButton<CalendarView> _segmentedButton(WidgetTester tester) {
@@ -102,10 +132,12 @@ void main() {
     },
   );
 
-  testWidgets('refreshes the day events when new events are supplied', (
+  testWidgets('refreshes the day events when the provider emits new events', (
     WidgetTester tester,
   ) async {
-    await _pumpCalendar(tester);
+    final StreamController<List<MedEvent>> controller = await _pumpCalendar(
+      tester,
+    );
     expect(find.text('Med A'), findsNothing);
 
     final Medication medication = Medication(
@@ -117,7 +149,8 @@ void main() {
     );
     final MedEvent event = MedEvent(medication, 1, DateTime.now(), 'reason');
 
-    await _pumpCalendar(tester, medEvents: <MedEvent>[event]);
+    controller.add(<MedEvent>[event]);
+    await tester.pumpAndSettle();
 
     expect(find.text('Med A'), findsOneWidget);
   });

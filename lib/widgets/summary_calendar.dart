@@ -4,55 +4,52 @@ import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:take_your_meds/common/med_event.dart';
-import 'package:take_your_meds/common/medication.dart';
 import 'package:take_your_meds/common/utils.dart';
+import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/widgets/cancel_button.dart';
 import 'package:take_your_meds/widgets/day_events_list.dart';
 import 'package:take_your_meds/widgets/delete_button.dart';
 import 'package:take_your_meds/pages/summary_presentation.dart';
 
-class SummaryCalendar extends StatefulWidget {
-  const SummaryCalendar({
-    super.key,
-    required this.medEvents,
-    required this.removeEvent,
-  });
-  final List<MedEvent> medEvents;
+class SummaryCalendar extends ConsumerStatefulWidget {
+  const SummaryCalendar({super.key, required this.removeEvent});
 
   /// Called after a successful edit (`previousEvent != null`) or delete
-  /// (`previousEvent == null`). Persisting the change is up to the page.
+  /// (`previousEvent == null`). Persisting the change is up to the page; the
+  /// event stream then re-emits the updated list.
   final void Function(MedEvent event, MedEvent? previousEvent) removeEvent;
 
   @override
-  State<StatefulWidget> createState() => SummaryCalendarState();
+  ConsumerState<SummaryCalendar> createState() => SummaryCalendarState();
 }
 
-class SummaryCalendarState extends State<SummaryCalendar> {
+class SummaryCalendarState extends ConsumerState<SummaryCalendar> {
   DateTime? _selectedDay;
   DateTime _focusedDay = DateTime.now();
   CalendarView _calendarView = CalendarView.month;
 
-  late List<MedEvent> medEvents;
-  late final ValueNotifier<List<MedEvent>> _selectedEvents;
-
-  /// Events grouped by day, rebuilt only when [medEvents] changes. Every day
-  /// lookup (calendar cells, list refreshes) is then a constant-time map hit
-  /// instead of scanning the whole event list again and again.
-  late Map<DateTime, List<MedEvent>> _eventsByDay;
+  /// Events grouped by day, rebuilt only when the provider emits a new list.
+  /// Every day lookup (calendar cells, list refreshes) is then a constant-time
+  /// map hit instead of scanning the whole event list again and again.
+  List<MedEvent>? _groupedSource;
+  Map<DateTime, List<MedEvent>> _eventsByDay = <DateTime, List<MedEvent>>{};
 
   DateTime _dayKey(DateTime date) => DateTime(date.year, date.month, date.day);
 
-  void _rebuildEventsByDay() {
-    _eventsByDay = <DateTime, List<MedEvent>>{};
-    for (final event in medEvents) {
-      (_eventsByDay[_dayKey(event.datetime)] ??= <MedEvent>[]).add(event);
+  Map<DateTime, List<MedEvent>> _groupByDay(List<MedEvent> events) {
+    if (!identical(_groupedSource, events)) {
+      _groupedSource = events;
+      final Map<DateTime, List<MedEvent>> byDay = <DateTime, List<MedEvent>>{};
+      for (final event in events) {
+        (byDay[_dayKey(event.datetime)] ??= <MedEvent>[]).add(event);
+      }
+      _eventsByDay = byDay;
     }
+    return _eventsByDay;
   }
-
-  List<MedEvent> _getEventsForDay(DateTime day) =>
-      _eventsByDay[_dayKey(day)] ?? const <MedEvent>[];
 
   /// Number of week rows [month] occupies in a Monday-first grid, including
   /// the days of neighboring months shown around it.
@@ -105,18 +102,7 @@ class SummaryCalendarState extends State<SummaryCalendar> {
         _selectedDay = selectedDay;
         _focusedDay = selectedDay;
       });
-
-      _refreshSelectedEvents();
     }
-  }
-
-  /// Publishes the events of [_selectedDay] to the list below. The calendar
-  /// and the header only rebuild through [setState]; this notifier keeps the
-  /// event rows independent from them. Order is handled by [DayEventsList].
-  void _refreshSelectedEvents() {
-    if (_selectedDay == null) return;
-
-    _selectedEvents.value = [..._getEventsForDay(_selectedDay!)];
   }
 
   Future<MedEvent?> showEvent(MedEvent value) async {
@@ -126,21 +112,9 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     );
 
     if (result != null && mounted) {
-      final MedEvent updated = result;
-      // Replacing old value with new event
-      final int index = medEvents.indexOf(value);
-      if (index != -1) {
-        setState(() {
-          medEvents[index] = updated;
-          _rebuildEventsByDay();
-        });
-      }
-
-      // Keeping the per-day index and the list below in sync
-      _refreshSelectedEvents();
-
-      // Saving new list
-      widget.removeEvent(updated, value);
+      // Persist through the page: the events stream re-emits the updated list
+      // and the calendar rebuilds itself from the provider.
+      widget.removeEvent(result, value);
     }
 
     return result;
@@ -170,17 +144,8 @@ class SummaryCalendarState extends State<SummaryCalendar> {
     );
 
     if (doRemove == true && mounted) {
-      // Removing event from list and rebuilding the calendar so its event
-      // markers disappear immediately.
-      setState(() {
-        medEvents.remove(event);
-        _rebuildEventsByDay();
-      });
-
-      // Keeping the per-day index and the list below in sync
-      _refreshSelectedEvents();
-
-      // Saving new list
+      // Persist through the page: the events stream re-emits the updated list
+      // and the calendar markers/list rebuild from the provider.
       widget.removeEvent(event, null);
     }
 
@@ -200,31 +165,23 @@ class SummaryCalendarState extends State<SummaryCalendar> {
   @override
   void initState() {
     super.initState();
-    medEvents = widget.medEvents;
-    _rebuildEventsByDay();
     _selectedDay = _focusedDay;
-    _selectedEvents = ValueNotifier(_getEventsForDay(_selectedDay!));
-  }
-
-  @override
-  void didUpdateWidget(covariant SummaryCalendar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (!identical(oldWidget.medEvents, widget.medEvents)) {
-      medEvents = widget.medEvents;
-      _rebuildEventsByDay();
-      _refreshSelectedEvents();
-    }
-  }
-
-  @override
-  void dispose() {
-    _selectedEvents.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<MedEvent>> asyncEvents = ref.watch(eventsProvider);
+    if (asyncEvents.isLoading && !asyncEvents.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (asyncEvents.hasError && !asyncEvents.hasValue) {
+      return Center(child: Text('${asyncEvents.error}'));
+    }
+
+    final Map<DateTime, List<MedEvent>> eventsByDay = _groupByDay(
+      asyncEvents.value ?? const <MedEvent>[],
+    );
+
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -284,7 +241,8 @@ class SummaryCalendarState extends State<SummaryCalendar> {
                         focusedDate: _focusedDay,
                         onDateSelected: _onDateSelected,
                         onPageChanged: _onPageChanged,
-                        eventsForDate: (day) => _getEventsForDay(day),
+                        eventsForDate: (day) =>
+                            eventsByDay[_dayKey(day)] ?? const <MedEvent>[],
                         theme: CalendarCarouselThemeData(
                           day: CalendarDayStyle(
                             textStyle: textTheme.bodyMedium?.copyWith(
@@ -353,13 +311,10 @@ class SummaryCalendarState extends State<SummaryCalendar> {
               label: Text("expand_summary".tr()),
             ),
           ),
-          ValueListenableBuilder<List<MedEvent>>(
-            valueListenable: _selectedEvents,
-            builder: (context, events, _) => DayEventsList(
-              events: events,
-              onShowEvent: showEvent,
-              onRemoveEvent: removeEvent,
-            ),
+          DayEventsList(
+            events: eventsByDay[_dayKey(_selectedDay!)] ?? const <MedEvent>[],
+            onShowEvent: showEvent,
+            onRemoveEvent: removeEvent,
           ),
         ],
       ),

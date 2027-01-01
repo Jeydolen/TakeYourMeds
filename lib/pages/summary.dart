@@ -157,15 +157,6 @@ class SummaryPageState extends ConsumerState<SummaryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<MedEvent>> events = ref.watch(eventsProvider);
-    final Widget widget = events.when(
-      data: (List<MedEvent> medEvents) =>
-          SummaryCalendar(medEvents: medEvents, removeEvent: removeEvent),
-      error: (Object error, StackTrace stackTrace) =>
-          Center(child: Text('$error')),
-      loading: () => const Center(child: CircularProgressIndicator()),
-    );
-
     return Scaffold(
       appBar: AppBar(
         title: Text("summary".tr()),
@@ -187,7 +178,7 @@ class SummaryPageState extends ConsumerState<SummaryPage> {
           ),
         ],
       ),
-      body: widget,
+      body: SummaryCalendar(removeEvent: removeEvent),
     );
   }
 }

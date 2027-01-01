@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:take_your_meds/app.dart';
+import 'package:take_your_meds/common/reminder_scheduler.dart';
 import 'package:take_your_meds/common/data_importer.dart';
 import 'package:take_your_meds/common/export_service.dart';
 import 'package:take_your_meds/common/import_service.dart';
@@ -158,7 +158,7 @@ class ImportExportWidgetState extends State<ImportExportWidget> {
       // Reminders may reference imported meds: re-arm the alarm scheduler.
       // The misc page widgets read the shared providers, so the imported data
       // appears without any manual refresh.
-      await App.restoreScheduledReminders();
+      await ReminderScheduler.restoreScheduledReminders();
       if (!mounted) {
         return;
       }

@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart' hide Notification;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:take_your_meds/app.dart';
 
 import 'package:take_your_meds/common/notification_handler.dart';
 import 'package:take_your_meds/common/reminder.dart';
+import 'package:take_your_meds/common/reminder_scheduler.dart';
 import 'package:take_your_meds/data/providers.dart';
 import 'package:take_your_meds/data/repositories.dart';
 
@@ -24,7 +24,8 @@ class ReminderListState extends ConsumerState<ReminderList> {
   /// Persists a toggle (or edit) coming from the reminder row, then re-syncs its
   /// notification: any previously scheduled alarm for this reminder is cancelled
   /// first so edits and disables take effect instead of stacking duplicates, and
-  /// [App.scheduleReminder] re-arms it (a no-op for disabled reminders). One-shot
+  /// [ReminderScheduler.scheduleReminder] re-arms it (a no-op for disabled
+  /// reminders). One-shot
   /// alarms that just expired are pushed to tomorrow's same time by the caller.
   /// The list itself refreshes through [remindersProvider].
   Future<void> replaceReminder(Reminder newVal) async {
@@ -33,7 +34,7 @@ class ReminderListState extends ConsumerState<ReminderList> {
     // Drop this reminder's old alarms (Android persists them across restarts,
     // so without this a toggled-back-on reminder would fire twice).
     await NotificationHandler.cancelReminder(newVal.id ?? -1);
-    await App.scheduleReminder(newVal);
+    await ReminderScheduler.scheduleReminder(newVal);
   }
 
   void switchSave(bool newVal, Reminder element) {
